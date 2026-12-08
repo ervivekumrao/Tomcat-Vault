@@ -14,19 +14,13 @@
  * limitations under the License.
  */
 
-package umrao.tomcat.vault;
+package umrao.tomcat.vault.key;
 
-import umrao.tomcat.vault.key.CloudVaultKeyProvider;
-import umrao.tomcat.vault.key.CompositeKeyProvider;
-import umrao.tomcat.vault.key.DefaultKeyProvider;
-import umrao.tomcat.vault.key.EnvironmentKeyProvider;
-import umrao.tomcat.vault.key.FileKeyProvider;
-import umrao.tomcat.vault.key.KeyProvider;
-import umrao.tomcat.vault.key.SystemPropertyKeyProvider;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import umrao.tomcat.vault.VaultConstants;
 
 import java.io.File;
 import java.io.FileOutputStream;
@@ -357,8 +351,11 @@ public class KeyProviderTest {
     @DisplayName("Strict mode: DefaultKeyProvider rejects dev fallback key")
     void testStrictModeInDefaultKeyProvider() {
         System.setProperty(VaultConstants.SYS_PROP_STRICT, "true");
-        DefaultKeyProvider provider = new DefaultKeyProvider();
-        assertThrows(SecurityException.class, provider::getKey);
+        try {
+            DefaultKeyProvider provider = new DefaultKeyProvider();
+            assertThrows(SecurityException.class, provider::getKey);
+        } finally {
+            System.clearProperty(VaultConstants.SYS_PROP_STRICT);
+        }
     }
 }
-

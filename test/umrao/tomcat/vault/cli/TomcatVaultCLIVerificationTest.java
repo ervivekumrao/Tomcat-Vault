@@ -14,12 +14,12 @@
  * limitations under the License.
  */
 
-package umrao.tomcat.vault;
+package umrao.tomcat.vault.cli;
 
-import umrao.tomcat.vault.cli.TomcatVaultCLI;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import umrao.tomcat.vault.VaultCrypto;
 
 import java.io.File;
 import java.nio.file.Files;

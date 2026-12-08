@@ -14,15 +14,10 @@
  * limitations under the License.
  */
 
-package umrao.tomcat.vault;
+package umrao.tomcat.vault.exception;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
-import umrao.tomcat.vault.exception.ConfigurationException;
-import umrao.tomcat.vault.exception.DecryptionException;
-import umrao.tomcat.vault.exception.KeyResolutionException;
-import umrao.tomcat.vault.exception.SecretResolutionException;
-import umrao.tomcat.vault.exception.VaultException;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;

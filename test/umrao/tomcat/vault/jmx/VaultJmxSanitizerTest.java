@@ -14,9 +14,8 @@
  * limitations under the License.
  */
 
-package umrao.tomcat.vault;
+package umrao.tomcat.vault.jmx;
 
-import umrao.tomcat.vault.jmx.VaultJmxSanitizer;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 

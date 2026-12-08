@@ -14,10 +14,9 @@
  * limitations under the License.
  */
 
-package umrao.tomcat.vault;
+package umrao.tomcat.vault.cli;
 
 import org.junit.jupiter.api.Test;
-import umrao.tomcat.vault.cli.TomcatVaultCLI;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 

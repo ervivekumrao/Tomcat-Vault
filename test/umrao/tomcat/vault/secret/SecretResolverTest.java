@@ -14,13 +14,13 @@
  * limitations under the License.
  */
 
-package umrao.tomcat.vault;
+package umrao.tomcat.vault.secret;
 
-import umrao.tomcat.vault.secret.SecretResolver;
-import umrao.tomcat.vault.secret.SecretResolverRegistry;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import umrao.tomcat.vault.ReferencePropertyDecryptor;
+import umrao.tomcat.vault.VaultConstants;
 
 import javax.naming.Reference;
 import javax.naming.StringRefAddr;
@@ -127,4 +127,3 @@ public class SecretResolverTest {
         }
     }
 }
-

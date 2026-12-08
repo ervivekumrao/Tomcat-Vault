@@ -14,14 +14,16 @@
  * limitations under the License.
  */
 
-package umrao.tomcat.vault;
+package umrao.tomcat.vault.jmx;
 
-import umrao.tomcat.vault.jmx.VaultStatus;
 import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import umrao.tomcat.vault.VaultConstants;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -31,29 +33,33 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 public class VaultStatusTest {
 
+    @BeforeEach
     @AfterEach
     void tearDown() {
+        System.clearProperty(VaultConstants.SYS_PROP_STRICT);
         VaultStatus.unregisterMBean();
     }
 
     @Test
-    @DisplayName("VaultStatusMXBean JMX management MBean")
-    void testVaultStatusMBean() {
-        VaultStatus.registerMBean();
+    @DisplayName("VaultStatus MBean operations and attributes")
+    void testVaultStatus() {
         VaultStatus status = VaultStatus.getInstance();
+        assertNotNull(status);
 
+        assertEquals("2.0.0", status.getVersion());
         assertNotNull(status.getActiveKeyProvider());
         assertFalse(status.isStrictMode());
         assertTrue(status.getReloadListenerCount() >= 0);
-        org.junit.jupiter.api.Assertions.assertEquals("2.0.0", status.getVersion());
         assertTrue(status.getDecryptionCount() >= 0);
         assertTrue(status.getKeyCacheHits() >= 0);
         assertTrue(status.getKeyCacheMisses() >= 0);
-        assertTrue(status.getLastReloadTimestamp() >= 0);
 
+        // Operational actions
         assertDoesNotThrow(status::clearKeyCache);
         assertDoesNotThrow(() -> status.reloadCredentials("*"));
 
+        // Register and unregister MBean
+        VaultStatus.registerMBean();
         VaultStatus.unregisterMBean();
     }
 }

@@ -14,13 +14,14 @@
  * limitations under the License.
  */
 
-package umrao.tomcat.vault;
+package umrao.tomcat.vault.cli;
 
-import umrao.tomcat.vault.cli.TomcatVaultCLI;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import umrao.tomcat.vault.VaultConstants;
+import umrao.tomcat.vault.VaultCrypto;
 
 import java.io.ByteArrayInputStream;
 import java.io.File;
@@ -50,6 +51,7 @@ public class TomcatVaultCLITest {
         System.setIn(originalSystemIn);
         System.clearProperty(VaultConstants.SYS_PROP_STRICT);
         System.clearProperty(VaultConstants.SYS_PROP_KEY);
+        umrao.tomcat.vault.logging.VaultLogFactory.closeFileHandlers();
     }
 
     @Test

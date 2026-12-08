@@ -14,14 +14,13 @@
  * limitations under the License.
  */
 
-package umrao.tomcat.vault;
+package umrao.tomcat.vault.logging;
 
-import umrao.tomcat.vault.logging.VaultLog;
-import umrao.tomcat.vault.logging.VaultLogFactory;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import umrao.tomcat.vault.VaultConstants;
 
 import java.io.File;
 import java.lang.reflect.Constructor;

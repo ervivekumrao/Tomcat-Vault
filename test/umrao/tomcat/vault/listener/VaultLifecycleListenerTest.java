@@ -14,14 +14,14 @@
  * limitations under the License.
  */
 
-package umrao.tomcat.vault;
+package umrao.tomcat.vault.listener;
 
 import org.apache.catalina.Lifecycle;
 import org.apache.catalina.LifecycleEvent;
-import umrao.tomcat.vault.listener.VaultLifecycleListener;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import umrao.tomcat.vault.VaultConstants;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertFalse;

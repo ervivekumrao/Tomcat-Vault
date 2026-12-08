@@ -14,12 +14,12 @@
  * limitations under the License.
  */
 
-package umrao.tomcat.vault;
+package umrao.tomcat.vault.metrics;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import umrao.tomcat.vault.metrics.VaultMetrics;
+import umrao.tomcat.vault.VaultCrypto;
 
 import java.lang.reflect.Constructor;
 import java.lang.reflect.Field;

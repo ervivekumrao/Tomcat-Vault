@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-package umrao.tomcat.vault;
+package umrao.tomcat.vault.refresh;
 
 import org.apache.catalina.Lifecycle;
 import org.apache.catalina.LifecycleEvent;
@@ -22,13 +22,14 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import umrao.tomcat.vault.VaultConstants;
+import umrao.tomcat.vault.VaultCrypto;
 import umrao.tomcat.vault.audit.VaultAuditLogger;
 import umrao.tomcat.vault.jmx.VaultJmxSanitizer;
 import umrao.tomcat.vault.jmx.VaultStatus;
 import umrao.tomcat.vault.listener.VaultLifecycleListener;
 import umrao.tomcat.vault.logging.VaultLog;
 import umrao.tomcat.vault.logging.VaultLogFactory;
-import umrao.tomcat.vault.refresh.VaultCredentialReloader;
 import umrao.tomcat.vault.secret.SecretResolver;
 import umrao.tomcat.vault.secret.SecretResolverRegistry;
 
@@ -52,22 +53,18 @@ public class FullCoverageReloaderAndLifecycleTest {
     Path tempDir;
 
     @BeforeEach
-    void setUp() {
-        System.clearProperty(VaultConstants.SYS_PROP_STRICT);
-        System.clearProperty(VaultConstants.SYS_PROP_LOG_FILE);
-        System.clearProperty(VaultConstants.SYS_PROP_LOG_DEBUG);
-        System.clearProperty("catalina.base");
-        System.clearProperty("catalina.home");
-    }
-
     @AfterEach
-    void tearDown() {
+    void cleanup() {
         System.clearProperty(VaultConstants.SYS_PROP_STRICT);
         System.clearProperty(VaultConstants.SYS_PROP_LOG_FILE);
         System.clearProperty(VaultConstants.SYS_PROP_LOG_DEBUG);
         System.clearProperty("catalina.base");
         System.clearProperty("catalina.home");
         VaultStatus.unregisterMBean();
+        VaultCredentialReloader.getInstance().clearListeners();
+        VaultCrypto.clearKeyCache();
+        SecretResolverRegistry.getInstance().resetDefaultResolvers();
+        VaultLogFactory.closeFileHandlers();
     }
 
     // Pool Mocks for Eviction Testing
@@ -271,7 +268,11 @@ public class FullCoverageReloaderAndLifecycleTest {
 
         // System property resolution
         System.setProperty("aws.secret.my.db.pass", "secretPassFromSysProp");
-        assertEquals("secretPassFromSysProp", cloudResolver.resolve("AWS_SECRET(my/db#pass)"));
+        try {
+            assertEquals("secretPassFromSysProp", cloudResolver.resolve("AWS_SECRET(my/db#pass)"));
+        } finally {
+            System.clearProperty("aws.secret.my.db.pass");
+        }
 
         // Clear and reset
         registry.clearResolvers();
@@ -309,10 +310,14 @@ public class FullCoverageReloaderAndLifecycleTest {
 
         // 1. hasResolvable with direct isResolvable expression (line 149)
         System.setProperty("aws.secret.direct.pass", "directSecret123");
-        assertTrue(registry.hasResolvable("AWS_SECRET(direct/pass)"));
+        try {
+            assertTrue(registry.hasResolvable("AWS_SECRET(direct/pass)"));
 
-        // 2. resolveEmbedded with direct expression (line 166)
-        assertEquals("directSecret123", registry.resolveEmbedded("AWS_SECRET(direct/pass)"));
+            // 2. resolveEmbedded with direct expression (line 166)
+            assertEquals("directSecret123", registry.resolveEmbedded("AWS_SECRET(direct/pass)"));
+        } finally {
+            System.clearProperty("aws.secret.direct.pass");
+        }
 
         // 3. resolveEmbedded with string containing no match (line 170)
         assertEquals("plain-no-match-string", registry.resolveEmbedded("plain-no-match-string"));
@@ -324,7 +329,7 @@ public class FullCoverageReloaderAndLifecycleTest {
 
     @Test
     void testVaultLogFactorySysPropAndJuliVaultLogMethods() {
-        // Test autoConfigureFileLogging with SYS_PROP_LOG_FILE (lines 200, 205, 206)
+        // Test autoConfigureFileLogging with SYS_PROP_LOG_FILE
         File logFile = tempDir.resolve("sysprop-log.log").toFile();
         System.setProperty(VaultConstants.SYS_PROP_LOG_FILE, logFile.getAbsolutePath());
         VaultLogFactory.initFileLogging(logFile.getAbsolutePath(), true);
