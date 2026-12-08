@@ -110,6 +110,10 @@ tasks.jar {
 tasks.test {
     dependsOn(tasks.jar)
     useJUnitPlatform()
+    jvmArgs(
+        "-XX:ErrorFile=${rootProject.projectDir}/logs/hs_err_pid%p.log",
+        "-XX:ReplayDataFile=${rootProject.projectDir}/logs/replay_pid%p.log"
+    )
     testLogging {
         events("passed", "skipped", "failed")
     }
