@@ -45,6 +45,7 @@ import java.util.Map;
 import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -370,5 +371,39 @@ public class FullCoverageKeyProviderTest {
         assertTrue(dirAsFile.mkdirs() || dirAsFile.exists());
         FileKeyProvider dirProvider = new FileKeyProvider(dirAsFile.getAbsolutePath());
         assertNull(dirProvider.getKey());
+    }
+
+    @Test
+    void testSecretResolverKeyProvider() {
+        umrao.tomcat.vault.key.SecretResolverKeyProvider defaultProvider = new umrao.tomcat.vault.key.SecretResolverKeyProvider();
+        assertNull(defaultProvider.getKey());
+        assertFalse(defaultProvider.isAvailable());
+
+        umrao.tomcat.vault.secret.SecretResolverRegistry mockRegistry = new umrao.tomcat.vault.secret.SecretResolverRegistry();
+        mockRegistry.registerResolver(new umrao.tomcat.vault.secret.SecretResolver() {
+            @Override public boolean supports(String expression) { return expression != null && expression.startsWith("vault:"); }
+            @Override public String resolve(String expression) {
+                if (expression.contains("fail")) throw new RuntimeException("Simulated cloud failure");
+                return "resolved-cloud-key-123";
+            }
+            @Override public String getResolverName() { return "MockVaultResolver"; }
+        });
+
+        umrao.tomcat.vault.key.SecretResolverKeyProvider resolverProvider = new umrao.tomcat.vault.key.SecretResolverKeyProvider("vault:secret/path", mockRegistry);
+        assertEquals("vault:secret/path", resolverProvider.getVaultSecretPath());
+        assertTrue(resolverProvider.isAvailable());
+        assertEquals("resolved-cloud-key-123", resolverProvider.getKey());
+        assertEquals("SecretResolverKeyProvider[vault:secret/path]", resolverProvider.getProviderName());
+
+        // Alias resolution tests:
+        assertEquals("resolved-cloud-key-123", resolverProvider.getKey("v1"));
+
+        // Path containing #
+        umrao.tomcat.vault.key.SecretResolverKeyProvider hashProvider = new umrao.tomcat.vault.key.SecretResolverKeyProvider("vault:secret/path#master", mockRegistry);
+        assertEquals("resolved-cloud-key-123", hashProvider.getKey("v2"));
+
+        // Exception branch test
+        umrao.tomcat.vault.key.SecretResolverKeyProvider failProvider = new umrao.tomcat.vault.key.SecretResolverKeyProvider("vault:fail/path", mockRegistry);
+        assertNull(failProvider.getKey());
     }
 }

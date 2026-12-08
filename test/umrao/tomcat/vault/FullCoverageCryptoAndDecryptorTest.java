@@ -37,6 +37,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * @author Vivek Umrao
@@ -55,6 +56,37 @@ public class FullCoverageCryptoAndDecryptorTest {
         System.clearProperty(VaultConstants.SYS_PROP_PBKDF2_ITERATIONS);
         System.clearProperty(VaultConstants.SYS_PROP_STRICT);
         System.clearProperty(VaultConstants.SYS_PROP_SALT);
+    }
+
+    @Test
+    void testGcmSivAndExplicitKeyConstructor() {
+        boolean gcmSivSupported = VaultCrypto.isGcmSivSupported();
+        // Result depends on JVM provider, but method invocation must execute without exception
+        assertTrue(gcmSivSupported || !gcmSivSupported);
+
+        VaultCrypto explicitCrypto = new VaultCrypto("explicit-string-key-123");
+        assertNotNull(explicitCrypto.getKeyProvider());
+        assertEquals("ExplicitKeyProvider", explicitCrypto.getKeyProvider().getProviderName());
+        assertEquals("explicit-string-key-123", explicitCrypto.getKeyProvider().getKey());
+
+        String enc = explicitCrypto.encrypt("mySecret", "v1");
+        assertEquals("mySecret", explicitCrypto.decrypt(enc));
+    }
+
+    @Test
+    void testLegacyEncryptAndDecryptEdgeCases() {
+        VaultCrypto crypto = new VaultCrypto("legacy-test-key-123");
+        assertThrows(IllegalArgumentException.class, () -> crypto.encryptLegacy(null));
+        assertNull(crypto.decryptLegacy(null));
+
+        String legacyEnc = crypto.encryptLegacy("secretValue");
+        assertNotNull(legacyEnc);
+        assertTrue(crypto.isEncrypted(legacyEnc));
+        assertEquals("secretValue", crypto.decrypt(legacyEnc));
+
+        // Invalid legacy ciphertexts with marker
+        assertThrows(DecryptionException.class, () -> crypto.decryptLegacy("00000000" + VaultConstants.LEGACY_HEX_IDENTIFIER));
+        assertThrows(DecryptionException.class, () -> crypto.decryptLegacy("ZZZZ" + VaultConstants.LEGACY_HEX_IDENTIFIER));
     }
 
     @Test

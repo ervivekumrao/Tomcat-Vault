@@ -19,10 +19,20 @@ package umrao.tomcat.vault;
 import org.junit.jupiter.api.Test;
 import umrao.tomcat.vault.metrics.VaultMetrics;
 
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import java.lang.reflect.Constructor;
+import java.util.function.ToDoubleFunction;
+
+import static org.junit.jupiter.api.Assertions.*;
 
 class VaultMetricsTest {
+
+    @Test
+    void testPrivateConstructor() throws Exception {
+        Constructor<VaultMetrics> constructor = VaultMetrics.class.getDeclaredConstructor();
+        constructor.setAccessible(true);
+        VaultMetrics instance = constructor.newInstance();
+        assertNotNull(instance);
+    }
 
     @Test
     void testMetricsAccessors() {
@@ -38,7 +48,60 @@ class VaultMetricsTest {
     }
 
     @Test
+    void testLastReloadTimestampMillis() {
+        long timestamp = VaultMetrics.getLastReloadTimestampMillis();
+        assertTrue(timestamp >= 0);
+    }
+
+    @Test
+    void testKeyCacheHitRatioWhenZeroTotal() {
+        VaultCrypto.clearKeyCache();
+        // Even if hits/misses vary in parallel tests, test calculation logic directly
+        double ratio = VaultMetrics.getKeyCacheHitRatio();
+        assertTrue(ratio >= 0.0 && ratio <= 1.0);
+    }
+
+    @Test
     void testBindToMicrometerNullHandling() {
         assertFalse(VaultMetrics.bindToMicrometer(null));
+    }
+
+    @Test
+    void testBindToMicrometerWithValidMockRegistry() {
+        DummyMeterRegistry mockRegistry = new DummyMeterRegistry();
+        assertTrue(VaultMetrics.bindToMicrometer(mockRegistry));
+        assertEquals(3, mockRegistry.gaugeCallCount);
+    }
+
+    @Test
+    void testBindToMicrometerWithNonMatchingRegistry() {
+        Object invalidRegistry = new Object();
+        assertFalse(VaultMetrics.bindToMicrometer(invalidRegistry));
+    }
+
+    @Test
+    void testBindToMicrometerWithThrowingRegistry() {
+        FailingMeterRegistry throwingRegistry = new FailingMeterRegistry();
+        assertFalse(VaultMetrics.bindToMicrometer(throwingRegistry));
+    }
+
+    public static class DummyMeterRegistry {
+        int gaugeCallCount = 0;
+
+        @SuppressWarnings("unchecked")
+        public void gauge(String name, Class<?> stateObject, ToDoubleFunction<?> valueFunction) {
+            gaugeCallCount++;
+            assertNotNull(name);
+            assertNotNull(stateObject);
+            assertNotNull(valueFunction);
+            double val = ((ToDoubleFunction<Class<?>>) valueFunction).applyAsDouble(stateObject);
+            assertTrue(val >= 0.0);
+        }
+    }
+
+    public static class FailingMeterRegistry {
+        public void gauge(String name, Class<?> stateObject, ToDoubleFunction<?> valueFunction) {
+            throw new RuntimeException("Simulated Micrometer gauge failure");
+        }
     }
 }

@@ -23,8 +23,30 @@ import java.util.Map;
 import java.util.Properties;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class TomcatVaultPropertyResolverTest {
+
+    @Test
+    void testConstructorsAndNullEdgeCases() {
+        TomcatVaultPropertyResolver defaultResolver = new TomcatVaultPropertyResolver();
+        assertNotNull(defaultResolver);
+
+        VaultCrypto crypto = new VaultCrypto("TestMasterKey456");
+        TomcatVaultPropertyResolver cryptoResolver = new TomcatVaultPropertyResolver(crypto);
+        assertNotNull(cryptoResolver);
+
+        TomcatVaultPropertyResolver nullResolver = new TomcatVaultPropertyResolver(null, null);
+        assertNotNull(nullResolver);
+
+        assertNull(defaultResolver.resolveProperty(null));
+        assertEquals("", defaultResolver.resolveProperty(""));
+
+        assertTrue(defaultResolver.resolveProperties(null).isEmpty());
+        assertTrue(defaultResolver.resolveMap(null).isEmpty());
+    }
 
     @Test
     void testResolvePropertiesAndMap() {
@@ -48,5 +70,21 @@ class TomcatVaultPropertyResolverTest {
 
         Map<String, String> resolvedMap = resolver.resolveMap(map);
         assertEquals("MyDbPass", resolvedMap.get("password"));
+    }
+
+    @Test
+    void testEmbeddedSecretAndEncryptedResolution() {
+        VaultCrypto crypto = new VaultCrypto("EmbeddedMasterKey789");
+        TomcatVaultPropertyResolver resolver = new TomcatVaultPropertyResolver(crypto);
+
+        String encPassword = crypto.encrypt("SecretValue123");
+        String embeddedEnc = "jdbc:postgresql://user:" + encPassword + "@localhost:5432/db";
+
+        assertEquals("jdbc:postgresql://user:SecretValue123@localhost:5432/db", resolver.resolveProperty(embeddedEnc));
+
+        System.setProperty("aws.secret.embedded.pass", "CloudPass999");
+        String embeddedCloud = "jdbc:mysql://user:AWS_SECRET(embedded/pass)@localhost:3306/db";
+
+        assertEquals("jdbc:mysql://user:CloudPass999@localhost:3306/db", resolver.resolveProperty(embeddedCloud));
     }
 }

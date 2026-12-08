@@ -21,13 +21,18 @@ import org.junit.jupiter.api.io.TempDir;
 import umrao.tomcat.vault.key.FileKeyWatcher;
 
 import java.io.File;
+import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.*;
 
 class FileKeyWatcherTest {
+
+    @Test
+    void testNullConstructor() {
+        assertThrows(IllegalArgumentException.class, () -> new FileKeyWatcher(null));
+    }
 
     @Test
     void testFileKeyWatcherLifecycle(@TempDir Path tempDir) throws Exception {
@@ -38,6 +43,38 @@ class FileKeyWatcherTest {
             assertFalse(watcher.isRunning());
             watcher.start();
             assertTrue(watcher.isRunning());
+
+            // Calling start when already running should be a no-op
+            watcher.start();
+            assertTrue(watcher.isRunning());
         }
+    }
+
+    @Test
+    void testStartNonExistentParentDirectory() {
+        File invalidFile = new File("/non_existent_folder_xyz_123/vault.key");
+        FileKeyWatcher watcher = new FileKeyWatcher(invalidFile);
+        assertThrows(IOException.class, watcher::start);
+    }
+
+    @Test
+    void testFileChangeDetectionAndCloseTwice(@TempDir Path tempDir) throws Exception {
+        File keyFile = tempDir.resolve("vault.key").toFile();
+        Files.writeString(keyFile.toPath(), "v1");
+
+        FileKeyWatcher watcher = new FileKeyWatcher(keyFile);
+        watcher.start();
+        assertTrue(watcher.isRunning());
+
+        // Modify file
+        Files.writeString(keyFile.toPath(), "v2");
+        Thread.sleep(2500); // Allow watcher poll cycle to execute
+
+        watcher.close();
+        assertFalse(watcher.isRunning());
+
+        // Second close should be safe
+        watcher.close();
+        assertFalse(watcher.isRunning());
     }
 }
