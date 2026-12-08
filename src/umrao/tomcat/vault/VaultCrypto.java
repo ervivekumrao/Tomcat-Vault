@@ -82,6 +82,7 @@ public class VaultCrypto {
     private static final class LruKeyCache {
         private final int maxSize;
         private final Map<String, SecretKey> map;
+        private final java.util.concurrent.locks.ReentrantLock lock = new java.util.concurrent.locks.ReentrantLock();
 
         LruKeyCache(int maxSize) {
             this.maxSize = maxSize;
@@ -93,16 +94,31 @@ public class VaultCrypto {
             };
         }
 
-        synchronized SecretKey get(String key) {
-            return map.get(key);
+        SecretKey get(String key) {
+            lock.lock();
+            try {
+                return map.get(key);
+            } finally {
+                lock.unlock();
+            }
         }
 
-        synchronized void put(String key, SecretKey value) {
-            map.put(key, value);
+        void put(String key, SecretKey value) {
+            lock.lock();
+            try {
+                map.put(key, value);
+            } finally {
+                lock.unlock();
+            }
         }
 
-        synchronized void clear() {
-            map.clear();
+        void clear() {
+            lock.lock();
+            try {
+                map.clear();
+            } finally {
+                lock.unlock();
+            }
         }
     }
 
@@ -123,6 +139,20 @@ public class VaultCrypto {
 
     public static long getCacheMisses() {
         return CACHE_MISSES.get();
+    }
+
+    /**
+     * Checks if the underlying JCE provider supports AES-GCM-SIV (RFC 8452).
+     *
+     * @return true if AES/GCM-SIV/NoPadding is available
+     */
+    public static boolean isGcmSivSupported() {
+        try {
+            Cipher.getInstance(VaultConstants.ALGORITHM_AES_GCM_SIV);
+            return true;
+        } catch (Exception e) {
+            return false;
+        }
     }
 
     private final KeyProvider keyProvider;
@@ -211,7 +241,10 @@ public class VaultCrypto {
             byte[] iv = new byte[GCM_IV_LENGTH_BYTES];
             SECURE_RANDOM.nextBytes(iv);
 
-            Cipher cipher = Cipher.getInstance(ALGORITHM_AES_GCM);
+            String algorithm = ("gcm-siv".equalsIgnoreCase(keyAlias) && isGcmSivSupported())
+                    ? VaultConstants.ALGORITHM_AES_GCM_SIV
+                    : ALGORITHM_AES_GCM;
+            Cipher cipher = Cipher.getInstance(algorithm);
             GCMParameterSpec parameterSpec = new GCMParameterSpec(GCM_TAG_LENGTH_BITS, iv);
             cipher.init(Cipher.ENCRYPT_MODE, secretKey, parameterSpec);
 
@@ -266,12 +299,16 @@ public class VaultCrypto {
 
         // Check for modern ENC(...) wrapper
         if (isModernEncrypted(trimmed)) {
-            return decryptModern(trimmed, aad);
+            String result = decryptModern(trimmed, aad);
+            DECRYPTION_COUNT.incrementAndGet();
+            return result;
         }
 
         // Check for legacy format
         if (isLegacyEncrypted(trimmed)) {
-            return decryptLegacy(trimmed);
+            String result = decryptLegacy(trimmed);
+            DECRYPTION_COUNT.incrementAndGet();
+            return result;
         }
 
         // Not encrypted, return as is
@@ -390,7 +427,10 @@ public class VaultCrypto {
             byte[] ciphertextWithTag = new byte[ciphertextLen];
             System.arraycopy(payload, GCM_IV_LENGTH_BYTES, ciphertextWithTag, 0, ciphertextLen);
 
-            Cipher cipher = Cipher.getInstance(ALGORITHM_AES_GCM);
+            String algorithm = ("gcm-siv".equalsIgnoreCase(keyAlias) && isGcmSivSupported())
+                    ? VaultConstants.ALGORITHM_AES_GCM_SIV
+                    : ALGORITHM_AES_GCM;
+            Cipher cipher = Cipher.getInstance(algorithm);
             GCMParameterSpec parameterSpec = new GCMParameterSpec(GCM_TAG_LENGTH_BITS, iv);
             cipher.init(Cipher.DECRYPT_MODE, secretKey, parameterSpec);
 

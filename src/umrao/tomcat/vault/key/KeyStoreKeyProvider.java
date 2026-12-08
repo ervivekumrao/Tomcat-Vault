@@ -55,7 +55,7 @@ public class KeyStoreKeyProvider implements KeyProvider {
     }
 
     private final Map<String, KeystoreCacheEntry> keystoreCache = new ConcurrentHashMap<>();
-    private final Object reloadLock = new Object();
+    private final java.util.concurrent.locks.ReentrantLock reloadLock = new java.util.concurrent.locks.ReentrantLock();
 
     private final String explicitPath;
     private final char[] explicitPassword;
@@ -114,7 +114,8 @@ public class KeyStoreKeyProvider implements KeyProvider {
         if (entry != null && currentModified == entry.lastModified && currentSize == entry.lastFileSize) {
             keyStore = entry.keyStore;
         } else {
-            synchronized (reloadLock) {
+            reloadLock.lock();
+            try {
                 entry = keystoreCache.get(absPath);
                 currentModified = file.lastModified();
                 currentSize = file.length();
@@ -131,6 +132,8 @@ public class KeyStoreKeyProvider implements KeyProvider {
                         return null;
                     }
                 }
+            } finally {
+                reloadLock.unlock();
             }
         }
 

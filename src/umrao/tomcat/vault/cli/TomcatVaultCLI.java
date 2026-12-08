@@ -83,6 +83,8 @@ public class TomcatVaultCLI {
         boolean reEncryptMode = false;
         boolean benchmarkMode = false;
         boolean maskMode = false;
+        boolean securityCheckMode = false;
+        boolean wizardMode = false;
         boolean legacyMode = false;
         boolean dryRun = false;
         String explicitKey = null;
@@ -101,6 +103,10 @@ public class TomcatVaultCLI {
                     || "--status".equalsIgnoreCase(arg) || "status".equalsIgnoreCase(arg)
                     || "--health".equalsIgnoreCase(arg) || "health".equalsIgnoreCase(arg)) {
                 diagnoseMode = true;
+            } else if ("--security-check".equalsIgnoreCase(arg) || "--audit".equalsIgnoreCase(arg) || "audit".equalsIgnoreCase(arg)) {
+                securityCheckMode = true;
+            } else if ("--wizard".equalsIgnoreCase(arg) || "wizard".equalsIgnoreCase(arg)) {
+                wizardMode = true;
             } else if ("--benchmark".equalsIgnoreCase(arg) || "benchmark".equalsIgnoreCase(arg)) {
                 benchmarkMode = true;
             } else if ("--dry-run".equalsIgnoreCase(arg)) {
@@ -247,8 +253,16 @@ public class TomcatVaultCLI {
 
         VaultCrypto crypto = new VaultCrypto(providerChain);
 
+        if (wizardMode) {
+            return executeWizard(explicitKey);
+        }
+
         if (diagnoseMode) {
             return executeDiagnostics(crypto);
+        }
+
+        if (securityCheckMode) {
+            return executeSecurityCheck(contextPath, crypto);
         }
 
         if (verifyMode) {
@@ -749,6 +763,183 @@ public class TomcatVaultCLI {
         return 0;
     }
 
+    private static int executeWizard(String explicitKey) {
+        System.out.println("Tomcat Vault - Interactive Setup & Onboarding Wizard");
+        System.out.println("===================================================");
+
+        String masterKey = explicitKey;
+        if (masterKey == null || masterKey.trim().isEmpty()) {
+            byte[] keyBytes = new byte[32];
+            SECURE_RANDOM.nextBytes(keyBytes);
+            masterKey = VaultCrypto.safeBytesToHex(keyBytes);
+            Arrays.fill(keyBytes, (byte) 0);
+            System.out.println("[Step 1] Generated New 256-bit AES Master Key:");
+            System.out.println("         " + masterKey);
+        } else {
+            System.out.println("[Step 1] Using Provided Master Key.");
+        }
+
+        VaultCrypto crypto = new VaultCrypto(masterKey);
+
+        String resName = "jdbc/AppDB";
+        String driverClass = "com.mysql.cj.jdbc.Driver";
+        String jdbcUrl = "jdbc:mysql://localhost:3306/appdb";
+        String username = "app_user";
+        String password = readInputSecurely("Enter database password to encrypt: ");
+
+        if (password == null || password.trim().isEmpty()) {
+            password = "samplePassword123";
+        }
+
+        String encryptedPassword = crypto.encrypt(password);
+
+        System.out.println();
+        System.out.println("===================================================");
+        System.out.println("Wizard Completed! Generated Resource snippet for context.xml:");
+        System.out.println("===================================================");
+        System.out.println("<Resource");
+        System.out.println("    name=\"" + resName + "\"");
+        System.out.println("    auth=\"Container\"");
+        System.out.println("    type=\"javax.sql.DataSource\"");
+        System.out.println("    factory=\"umrao.tomcat.vault.VaultHikariDataSourceFactory\"");
+        System.out.println("    driverClassName=\"" + driverClass + "\"");
+        System.out.println("    jdbcUrl=\"" + jdbcUrl + "\"");
+        System.out.println("    username=\"" + username + "\"");
+        System.out.println("    password=\"" + encryptedPassword + "\" />");
+        System.out.println();
+        System.out.println("Configuration Instructions:");
+        System.out.println("1. Copy the <Resource> snippet above into $CATALINA_BASE/conf/context.xml");
+        System.out.println("2. Set environment variable in setenv.sh:");
+        System.out.println("   export TOMCAT_VAULT_KEY=\"" + masterKey + "\"");
+        System.out.println("3. Copy tomcat-vault-2.0.0.jar to $CATALINA_HOME/lib/");
+        System.out.println("===================================================");
+        return 0;
+    }
+
+    private static int executeSecurityCheck(String contextPath, VaultCrypto crypto) {
+        System.out.println("Tomcat Vault - Security Audit & Compliance Scanner");
+        System.out.println("==================================================");
+        int warnings = 0;
+        int failures = 0;
+
+        // 1. Check JCE
+        try {
+            int maxKeyLen = javax.crypto.Cipher.getMaxAllowedKeyLength("AES");
+            if (maxKeyLen < 256) {
+                System.out.println("[FAIL] JCE Jurisdiction Policy restricts AES key length to " + maxKeyLen + "-bit.");
+                failures++;
+            } else {
+                System.out.println("[PASS] JCE Unlimited Strength Jurisdiction active (Max AES: " + maxKeyLen + "-bit).");
+            }
+        } catch (Exception e) {
+            System.out.println("[FAIL] Failed to verify JCE policy: " + e.getMessage());
+            failures++;
+        }
+
+        // 2. Check Strict Mode
+        boolean isStrict = Boolean.getBoolean(VaultConstants.SYS_PROP_STRICT)
+                || "true".equalsIgnoreCase(System.getenv(VaultConstants.ENV_STRICT));
+        if (isStrict) {
+            System.out.println("[PASS] Strict production mode is ENABLED.");
+        } else {
+            System.out.println("[WARN] Strict production mode is DISABLED. (Set -Dtomcat.vault.strict=true for production).");
+            warnings++;
+        }
+
+        // 3. Check Key Provider
+        try {
+            String activeKey = crypto.getKeyProvider().getKey();
+            boolean isDev = activeKey == null || VaultConstants.DEFAULT_DEV_KEY.equals(activeKey);
+            if (isDev) {
+                System.out.println("[FAIL] Primary Key Provider is using DEFAULT DEVELOPMENT KEY!");
+                failures++;
+            } else {
+                System.out.println("[PASS] Primary Key Provider: " + crypto.getKeyProvider().getProviderName());
+            }
+        } catch (Exception e) {
+            System.out.println("[FAIL] Key Provider resolution failed: " + e.getMessage());
+            failures++;
+        }
+
+        // 4. Inspect Context XML or Properties if provided
+        if (contextPath != null && !contextPath.trim().isEmpty()) {
+            File file = new File(contextPath.trim());
+            if (!file.exists() || !file.isFile() || !file.canRead()) {
+                System.out.println("[FAIL] Specified context file not found or unreadable: " + file.getAbsolutePath());
+                failures++;
+            } else {
+                System.out.println("Auditing configuration file: " + file.getAbsolutePath());
+                try {
+                    if (file.getName().toLowerCase().endsWith(".properties")) {
+                        java.util.Properties props = new java.util.Properties();
+                        try (java.io.InputStream is = new java.io.FileInputStream(file)) {
+                            props.load(is);
+                        }
+                        for (String key : props.stringPropertyNames()) {
+                            if (isCredentialProperty(key)) {
+                                String val = props.getProperty(key);
+                                if (val != null && !crypto.isEncrypted(val) && !SecretResolverRegistry.getInstance().isResolvable(val)) {
+                                    System.out.println("[FAIL] Property '" + key + "' contains UNENCRYPTED cleartext credential!");
+                                    failures++;
+                                } else {
+                                    System.out.println("[PASS] Property '" + key + "' is properly encrypted/resolved.");
+                                }
+                            }
+                        }
+                    } else {
+                        DocumentBuilderFactory dbf = DocumentBuilderFactory.newInstance();
+                        dbf.setFeature(XMLConstants.FEATURE_SECURE_PROCESSING, true);
+                        dbf.setFeature("http://apache.org/xml/features/disallow-doctype-decl", true);
+                        dbf.setFeature("http://xml.org/sax/features/external-general-entities", false);
+                        dbf.setFeature("http://xml.org/sax/features/external-parameter-entities", false);
+                        dbf.setXIncludeAware(false);
+                        dbf.setExpandEntityReferences(false);
+
+                        DocumentBuilder db = dbf.newDocumentBuilder();
+                        Document doc = db.parse(file);
+                        NodeList resources = doc.getElementsByTagName("Resource");
+
+                        for (int i = 0; i < resources.getLength(); i++) {
+                            Node node = resources.item(i);
+                            if (node.getNodeType() != Node.ELEMENT_NODE) continue;
+                            Element elem = (Element) node;
+                            String resName = getAttr(elem, "name", "Resource[" + i + "]");
+                            NamedNodeMap attrs = elem.getAttributes();
+                            for (int a = 0; a < attrs.getLength(); a++) {
+                                Node attr = attrs.item(a);
+                                String attrName = attr.getNodeName();
+                                String val = attr.getNodeValue();
+                                if (isCredentialProperty(attrName)) {
+                                    if (val != null && !crypto.isEncrypted(val) && !SecretResolverRegistry.getInstance().isResolvable(val)) {
+                                        System.out.println("[FAIL] Resource '" + resName + "' attribute '" + attrName + "' contains UNENCRYPTED cleartext credential!");
+                                        failures++;
+                                    } else {
+                                        System.out.println("[PASS] Resource '" + resName + "' attribute '" + attrName + "' is encrypted/resolved.");
+                                    }
+                                }
+                            }
+                        }
+                    }
+                } catch (Exception e) {
+                    System.out.println("[FAIL] XML/Properties parsing failed: " + e.getMessage());
+                    failures++;
+                }
+            }
+        }
+
+        System.out.println("--------------------------------------------------");
+        System.out.println("Audit Summary: " + failures + " Failure(s), " + warnings + " Warning(s).");
+        return failures == 0 ? 0 : 1;
+    }
+
+    private static boolean isCredentialProperty(String name) {
+        if (name == null) return false;
+        String lower = name.toLowerCase();
+        return lower.contains("password") || lower.contains("pwd") || lower.contains("pass")
+                || lower.contains("secret") || lower.contains("token") || lower.contains("apikey")
+                || lower.contains("privatekey") || lower.contains("credential");
+    }
+
     private static boolean isValueArg(String arg) {
         if (arg == null) {
             return false;
@@ -809,12 +1000,14 @@ public class TomcatVaultCLI {
         System.out.println("  java -jar tomcat-vault.jar --benchmark [OPTIONS]    Run cryptographic throughput & latency benchmark");
         System.out.println("  java -jar tomcat-vault.jar --mask [VALUE]           Mask credentials in URL or connection string");
         System.out.println("  java -jar tomcat-vault.jar re-encrypt [OPTIONS]     Rotate/re-encrypt credentials");
+        System.out.println("  java -jar tomcat-vault.jar --security-check [OPT]   Audit configuration for unencrypted credentials & risks");
         System.out.println("  java -jar tomcat-vault.jar --status                 Run system & cryptographic health diagnostics");
         System.out.println("  java -jar tomcat-vault.jar --diagnose               Run system & cryptographic diagnostics");
         System.out.println();
         System.out.println("Options:");
         System.out.println("  -e, --encrypt [VALUE]       Encrypt the provided value");
         System.out.println("  -d, --decrypt [VALUE]       Decrypt the provided value");
+        System.out.println("      --security-check, audit Audit context.xml or server.xml for unencrypted credentials");
         System.out.println("      --status, --health      Run health check & system diagnostics");
         System.out.println("  -v, --verify                Verify DataSources in context configuration");
         System.out.println("  -c, --context <PATH>        Path to context.xml or server.xml");

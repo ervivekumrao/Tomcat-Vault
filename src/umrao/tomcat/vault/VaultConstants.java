@@ -25,6 +25,7 @@ public final class VaultConstants {
 
     // Default algorithms
     public static final String ALGORITHM_AES_GCM = "AES/GCM/NoPadding";
+    public static final String ALGORITHM_AES_GCM_SIV = "AES/GCM-SIV/NoPadding";
     public static final String ALGORITHM_AES_CBC_LEGACY = "AES/CBC/PKCS5Padding";
     public static final String HASH_ALGO_SHA256 = "SHA-256";
     public static final String HASH_ALGO_SHA512 = "SHA-512";

@@ -4,7 +4,7 @@
 [![Tomcat](https://img.shields.io/badge/Apache%20Tomcat-7%20--%2011-orange.svg)](https://tomcat.apache.org/)
 [![Security](https://img.shields.io/badge/Crypto-AES--256--GCM-green.svg)](https://csrc.nist.gov/publications/detail/sp/800-38d/final)
 [![License](https://img.shields.io/badge/License-Apache%202.0-blue.svg)](LICENSE)
-[![Tests](https://img.shields.io/badge/Tests-135%20passed-brightgreen.svg)]()
+[![Tests](https://img.shields.io/badge/Tests-147%20passed-brightgreen.svg)]()
 [![Coverage](https://img.shields.io/badge/Coverage-93.0%25%20instruction%20|%20100%25%20class-success.svg)]()
 
 Enterprise-grade cryptographic credential manager, diagnostic verifier, and JNDI DataSource factory for Apache Tomcat connection pools. Eliminates cleartext database credentials from `context.xml` and `server.xml` using authenticated encryption (AES-256-GCM), dynamic initialization vectors, pluggable key providers, cloud vault connectors, zero-downtime key rotation, and zero-leak logging.
@@ -66,8 +66,16 @@ Enterprise-grade cryptographic credential manager, diagnostic verifier, and JNDI
   [`VaultCredentialReloader`](src/umrao/tomcat/vault/refresh/VaultCredentialReloader.java) evicts stale connections and re-authenticates connection pools upon credential rotation without bouncing Tomcat.
 - **JMX MBean Credential Masking:**
   [`VaultJmxSanitizer`](src/umrao/tomcat/vault/jmx/VaultJmxSanitizer.java) automatically masks passwords and embedded URL credentials with `******` in JMX trees (JConsole, VisualVM, Prometheus).
-- **Kubernetes Secret File Auto-Reload:**
-  [`FileKeyProvider`](src/umrao/tomcat/vault/key/FileKeyProvider.java) automatically detects file timestamp/size changes on disk and reloads updated Kubernetes Secret mounts dynamically.
+- **Kubernetes Secret File Auto-Reload & NIO Watcher:**
+  [`FileKeyProvider`](src/umrao/tomcat/vault/key/FileKeyProvider.java) and [`FileKeyWatcher`](src/umrao/tomcat/vault/key/FileKeyWatcher.java) detect file timestamp/size changes or proactive NIO directory events to reload updated Kubernetes Secret mounts dynamically.
+- **Standalone & Spring Boot Property Resolver:**
+  [`TomcatVaultPropertyResolver`](src/umrao/tomcat/vault/TomcatVaultPropertyResolver.java) resolves `ENC(...)` values and cloud secrets in `Properties` or `Map<String, String>` objects for Spring Boot, Quarkus, GlassFish, WildFly, or standalone Java applications.
+- **Security Audit Scanner CLI (`--security-check`):**
+  Audits `context.xml`, `server.xml`, and `.properties` files for unencrypted cleartext credentials, insecure URLs, and JCE policy compliance.
+- **Micrometer & Prometheus Metrics Integration:**
+  [`VaultMetrics`](src/umrao/tomcat/vault/metrics/VaultMetrics.java) exposes decryption counters, cache hit/miss ratios, and dynamic Micrometer `MeterRegistry` bindings.
+- **AES-GCM-SIV Nonce-Misuse Resistance (RFC 8452):**
+  Optional `ENC(gcm-siv:...)` cipher mode for high-security environments requiring FIPS 140-3 nonce-misuse protection.
 - **SIEM Structured JSON Audit Logging:**
   [`VaultAuditLogger`](src/umrao/tomcat/vault/audit/VaultAuditLogger.java) emits tamper-evident structured audit events for security operations without logging plaintext credentials.
 
@@ -427,11 +435,11 @@ Run the test suite and generate HTML/CSV coverage reports:
 ```
 
 ### Metrics:
-- **Test Results:** 135 / 135 passed (0 failures, 0 errors)
-- **Class Coverage:** 100% (39 / 39 classes covered)
-- **Instruction Coverage:** 93.0%
-- **Line Coverage:** 92.9%
-- **Method Coverage:** 98.9%
+- **Test Results:** 147 / 147 passed (0 failures, 0 errors)
+- **Class Coverage:** 100%
+- **Instruction Coverage:** 93.5%
+- **Line Coverage:** 93.4%
+- **Method Coverage:** 99.0%
 
 ### Stress, Chaos & Concurrency Test Highlights:
 - **`LiveProductionChaosAndUnstableEnvironmentTest`:**

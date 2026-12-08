@@ -59,7 +59,7 @@ public class FileKeyProvider implements KeyProvider {
     }
 
     private final Map<String, FileCacheEntry> fileCache = new ConcurrentHashMap<>();
-    private final Object reloadLock = new Object();
+    private final java.util.concurrent.locks.ReentrantLock reloadLock = new java.util.concurrent.locks.ReentrantLock();
 
     public FileKeyProvider() {
         this(null, System::getProperty, System::getenv);
@@ -171,7 +171,8 @@ public class FileKeyProvider implements KeyProvider {
             return entry.key;
         }
 
-        synchronized (reloadLock) {
+        reloadLock.lock();
+        try {
             entry = fileCache.get(absPath);
             currentModified = file.lastModified();
             currentSize = file.length();
@@ -190,6 +191,8 @@ public class FileKeyProvider implements KeyProvider {
                 LOGGER.error("Failed to read key file: " + absPath, e);
                 return entry != null ? entry.key : null;
             }
+        } finally {
+            reloadLock.unlock();
         }
     }
 
