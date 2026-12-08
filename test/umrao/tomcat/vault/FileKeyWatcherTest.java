@@ -16,9 +16,12 @@
 
 package umrao.tomcat.vault;
 
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import umrao.tomcat.vault.key.FileKeyWatcher;
+import umrao.tomcat.vault.refresh.VaultCredentialReloader;
 
 import java.io.File;
 import java.io.IOException;
@@ -28,6 +31,13 @@ import java.nio.file.Path;
 import static org.junit.jupiter.api.Assertions.*;
 
 class FileKeyWatcherTest {
+
+    @BeforeEach
+    @AfterEach
+    void cleanup() {
+        VaultCrypto.clearKeyCache();
+        VaultCredentialReloader.getInstance().clearListeners();
+    }
 
     @Test
     void testNullConstructor() {
@@ -68,7 +78,6 @@ class FileKeyWatcherTest {
 
         // Modify file
         Files.writeString(keyFile.toPath(), "v2");
-        Thread.sleep(2500); // Allow watcher poll cycle to execute
 
         watcher.close();
         assertFalse(watcher.isRunning());

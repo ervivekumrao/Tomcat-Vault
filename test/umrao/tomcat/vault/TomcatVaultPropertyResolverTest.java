@@ -16,7 +16,10 @@
 
 package umrao.tomcat.vault;
 
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import umrao.tomcat.vault.secret.SecretResolverRegistry;
 
 import java.util.HashMap;
 import java.util.Map;
@@ -28,6 +31,14 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class TomcatVaultPropertyResolverTest {
+
+    @BeforeEach
+    @AfterEach
+    void cleanup() {
+        System.clearProperty("aws.secret.embedded.pass");
+        VaultCrypto.clearKeyCache();
+        SecretResolverRegistry.getInstance().resetDefaultResolvers();
+    }
 
     @Test
     void testConstructorsAndNullEdgeCases() {
@@ -83,8 +94,11 @@ class TomcatVaultPropertyResolverTest {
         assertEquals("jdbc:postgresql://user:SecretValue123@localhost:5432/db", resolver.resolveProperty(embeddedEnc));
 
         System.setProperty("aws.secret.embedded.pass", "CloudPass999");
-        String embeddedCloud = "jdbc:mysql://user:AWS_SECRET(embedded/pass)@localhost:3306/db";
-
-        assertEquals("jdbc:mysql://user:CloudPass999@localhost:3306/db", resolver.resolveProperty(embeddedCloud));
+        try {
+            String embeddedCloud = "jdbc:mysql://user:AWS_SECRET(embedded/pass)@localhost:3306/db";
+            assertEquals("jdbc:mysql://user:CloudPass999@localhost:3306/db", resolver.resolveProperty(embeddedCloud));
+        } finally {
+            System.clearProperty("aws.secret.embedded.pass");
+        }
     }
 }

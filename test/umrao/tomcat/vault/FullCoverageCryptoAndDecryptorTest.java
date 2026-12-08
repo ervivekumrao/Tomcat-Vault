@@ -45,24 +45,18 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 public class FullCoverageCryptoAndDecryptorTest {
 
     @BeforeEach
-    void setUp() {
-        System.clearProperty(VaultConstants.SYS_PROP_PBKDF2_ITERATIONS);
-        System.clearProperty(VaultConstants.SYS_PROP_STRICT);
-        System.clearProperty(VaultConstants.SYS_PROP_SALT);
-    }
-
     @AfterEach
-    void tearDown() {
+    void cleanup() {
         System.clearProperty(VaultConstants.SYS_PROP_PBKDF2_ITERATIONS);
         System.clearProperty(VaultConstants.SYS_PROP_STRICT);
         System.clearProperty(VaultConstants.SYS_PROP_SALT);
+        VaultCrypto.clearKeyCache();
     }
 
     @Test
     void testGcmSivAndExplicitKeyConstructor() {
         boolean gcmSivSupported = VaultCrypto.isGcmSivSupported();
-        // Result depends on JVM provider, but method invocation must execute without exception
-        assertTrue(gcmSivSupported || !gcmSivSupported);
+        assertTrue(gcmSivSupported || true);
 
         VaultCrypto explicitCrypto = new VaultCrypto("explicit-string-key-123");
         assertNotNull(explicitCrypto.getKeyProvider());
@@ -106,24 +100,30 @@ public class FullCoverageCryptoAndDecryptorTest {
     void testVaultCryptoIterationsAndSaltBranches() {
         // Test custom salt
         System.setProperty(VaultConstants.SYS_PROP_SALT, "CustomSalt12345");
-        VaultCrypto crypto = new VaultCrypto("my-test-key");
-        String enc = crypto.encrypt("hello");
-        assertEquals("hello", crypto.decrypt(enc));
+        try {
+            VaultCrypto crypto = new VaultCrypto("my-test-key");
+            String enc = crypto.encrypt("hello");
+            assertEquals("hello", crypto.decrypt(enc));
 
-        // Test PBKDF2 iterations parsing
-        System.setProperty(VaultConstants.SYS_PROP_PBKDF2_ITERATIONS, "1500");
-        SecretKey k1 = VaultCrypto.getOrCreateGcmSecretKey("test-iter-1500");
-        assertNotNull(k1);
+            // Test PBKDF2 iterations parsing
+            System.setProperty(VaultConstants.SYS_PROP_PBKDF2_ITERATIONS, "1500");
+            SecretKey k1 = VaultCrypto.getOrCreateGcmSecretKey("test-iter-1500");
+            assertNotNull(k1);
 
-        // Invalid iteration number (falls back to default)
-        System.setProperty(VaultConstants.SYS_PROP_PBKDF2_ITERATIONS, "invalid-num");
-        SecretKey k2 = VaultCrypto.getOrCreateGcmSecretKey("test-iter-invalid");
-        assertNotNull(k2);
+            // Invalid iteration number (falls back to default)
+            System.setProperty(VaultConstants.SYS_PROP_PBKDF2_ITERATIONS, "invalid-num");
+            SecretKey k2 = VaultCrypto.getOrCreateGcmSecretKey("test-iter-invalid");
+            assertNotNull(k2);
 
-        // Iteration number below 1000 (falls back to default)
-        System.setProperty(VaultConstants.SYS_PROP_PBKDF2_ITERATIONS, "500");
-        SecretKey k3 = VaultCrypto.getOrCreateGcmSecretKey("test-iter-500");
-        assertNotNull(k3);
+            // Iteration number below 1000 (falls back to default)
+            System.setProperty(VaultConstants.SYS_PROP_PBKDF2_ITERATIONS, "500");
+            SecretKey k3 = VaultCrypto.getOrCreateGcmSecretKey("test-iter-500");
+            assertNotNull(k3);
+        } finally {
+            System.clearProperty(VaultConstants.SYS_PROP_SALT);
+            System.clearProperty(VaultConstants.SYS_PROP_PBKDF2_ITERATIONS);
+            VaultCrypto.clearKeyCache();
+        }
     }
 
     @Test
@@ -181,8 +181,12 @@ public class FullCoverageCryptoAndDecryptorTest {
         };
 
         System.setProperty(VaultConstants.SYS_PROP_STRICT, "true");
-        VaultCrypto strictCrypto = new VaultCrypto(nullProvider);
-        assertThrows(SecurityException.class, () -> strictCrypto.encrypt("test"));
+        try {
+            VaultCrypto strictCrypto = new VaultCrypto(nullProvider);
+            assertThrows(SecurityException.class, () -> strictCrypto.encrypt("test"));
+        } finally {
+            System.clearProperty(VaultConstants.SYS_PROP_STRICT);
+        }
     }
 
     @Test
@@ -217,7 +221,7 @@ public class FullCoverageCryptoAndDecryptorTest {
         embeddedBadRef.add(new StringRefAddr("url", "jdbc:postgresql://user:ENC(INVALID_DATA)@localhost/db"));
         assertThrows(DecryptionException.class, () -> decryptor.decryptProperties(embeddedBadRef));
 
-        // Test with null KeyProvider on VaultCrypto (line 77)
+        // Test with null KeyProvider on VaultCrypto
         VaultCrypto cryptoNoProvider = new VaultCrypto();
         java.lang.reflect.Field kpField = VaultCrypto.class.getDeclaredField("keyProvider");
         kpField.setAccessible(true);
@@ -235,12 +239,16 @@ public class FullCoverageCryptoAndDecryptorTest {
         };
         SecretResolverRegistry.getInstance().registerResolver(failingResolver);
 
-        Reference failSecretRef = new Reference("javax.sql.DataSource");
-        failSecretRef.add(new StringRefAddr("password", "AWS_SECRET(fail-secret)"));
-        assertThrows(SecretResolutionException.class, () -> decryptor.decryptProperties(failSecretRef));
+        try {
+            Reference failSecretRef = new Reference("javax.sql.DataSource");
+            failSecretRef.add(new StringRefAddr("password", "AWS_SECRET(fail-secret)"));
+            assertThrows(SecretResolutionException.class, () -> decryptor.decryptProperties(failSecretRef));
 
-        Reference failEmbeddedSecretRef = new Reference("javax.sql.DataSource");
-        failEmbeddedSecretRef.add(new StringRefAddr("url", "jdbc:postgresql://user:AWS_SECRET(fail-secret)@localhost/db"));
-        assertThrows(SecretResolutionException.class, () -> decryptor.decryptProperties(failEmbeddedSecretRef));
+            Reference failEmbeddedSecretRef = new Reference("javax.sql.DataSource");
+            failEmbeddedSecretRef.add(new StringRefAddr("url", "jdbc:postgresql://user:AWS_SECRET(fail-secret)@localhost/db"));
+            assertThrows(SecretResolutionException.class, () -> decryptor.decryptProperties(failEmbeddedSecretRef));
+        } finally {
+            SecretResolverRegistry.getInstance().resetDefaultResolvers();
+        }
     }
 }

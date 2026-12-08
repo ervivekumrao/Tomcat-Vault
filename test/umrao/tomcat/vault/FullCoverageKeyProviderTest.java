@@ -27,6 +27,7 @@ import umrao.tomcat.vault.key.FileKeyProvider;
 import umrao.tomcat.vault.key.KeyProvider;
 import umrao.tomcat.vault.key.KeyStoreKeyProvider;
 import umrao.tomcat.vault.key.SystemPropertyKeyProvider;
+import umrao.tomcat.vault.refresh.VaultCredentialReloader;
 
 import javax.crypto.KeyGenerator;
 import javax.crypto.SecretKey;
@@ -60,25 +61,22 @@ public class FullCoverageKeyProviderTest {
     Path tempDir;
 
     @BeforeEach
-    void setUp() {
-        System.clearProperty(VaultConstants.SYS_PROP_KEY);
-        System.clearProperty(VaultConstants.SYS_PROP_KEYSTORE);
-        System.clearProperty(VaultConstants.SYS_PROP_KEYSTORE_PASSWORD);
-        System.clearProperty(VaultConstants.SYS_PROP_KEYSTORE_TYPE);
-        System.clearProperty(VaultConstants.SYS_PROP_KEYSTORE_ALIAS);
-        System.clearProperty(VaultConstants.SYS_PROP_KEYFILE);
-        System.clearProperty(VaultConstants.SYS_PROP_STRICT);
-    }
-
     @AfterEach
-    void tearDown() {
+    void cleanup() {
         System.clearProperty(VaultConstants.SYS_PROP_KEY);
+        System.clearProperty(VaultConstants.SYS_PROP_KEY_ALT);
         System.clearProperty(VaultConstants.SYS_PROP_KEYSTORE);
         System.clearProperty(VaultConstants.SYS_PROP_KEYSTORE_PASSWORD);
         System.clearProperty(VaultConstants.SYS_PROP_KEYSTORE_TYPE);
         System.clearProperty(VaultConstants.SYS_PROP_KEYSTORE_ALIAS);
         System.clearProperty(VaultConstants.SYS_PROP_KEYFILE);
         System.clearProperty(VaultConstants.SYS_PROP_STRICT);
+        System.clearProperty("custom.vault.key");
+        System.clearProperty("custom.vault.key.v2");
+        System.clearProperty("tomcat.vault.key.v3");
+        System.clearProperty(VaultConstants.SYS_PROP_KEY_ALT + ".v4");
+        VaultCrypto.clearKeyCache();
+        VaultCredentialReloader.getInstance().clearListeners();
     }
 
     @Test
@@ -88,7 +86,11 @@ public class FullCoverageKeyProviderTest {
         assertEquals(VaultConstants.DEFAULT_DEV_KEY, provider.getKey());
 
         System.setProperty(VaultConstants.SYS_PROP_STRICT, "true");
-        assertThrows(SecurityException.class, provider::getKey);
+        try {
+            assertThrows(SecurityException.class, provider::getKey);
+        } finally {
+            System.clearProperty(VaultConstants.SYS_PROP_STRICT);
+        }
     }
 
     @Test
@@ -256,15 +258,18 @@ public class FullCoverageKeyProviderTest {
             Set<PosixFilePermission> perms = PosixFilePermissions.fromString("rwxrwxrwx");
             Files.setPosixFilePermissions(posixFile.toPath(), perms);
 
-            // In non-strict mode, it warns and still returns key
-            System.clearProperty(VaultConstants.SYS_PROP_STRICT);
-            FileKeyProvider insecureProvider = new FileKeyProvider(posixFile.getAbsolutePath(), k -> null, k -> null);
-            assertEquals("posix-key", insecureProvider.getKey());
+            try {
+                // In non-strict mode, it warns and still returns key
+                System.clearProperty(VaultConstants.SYS_PROP_STRICT);
+                FileKeyProvider insecureProvider = new FileKeyProvider(posixFile.getAbsolutePath(), k -> null, k -> null);
+                assertEquals("posix-key", insecureProvider.getKey());
 
-            // In strict mode, it throws SecurityException
-            System.setProperty(VaultConstants.SYS_PROP_STRICT, "true");
-            assertThrows(SecurityException.class, insecureProvider::getKey);
-            System.clearProperty(VaultConstants.SYS_PROP_STRICT);
+                // In strict mode, it throws SecurityException
+                System.setProperty(VaultConstants.SYS_PROP_STRICT, "true");
+                assertThrows(SecurityException.class, insecureProvider::getKey);
+            } finally {
+                System.clearProperty(VaultConstants.SYS_PROP_STRICT);
+            }
         }
     }
 
@@ -357,7 +362,7 @@ public class FullCoverageKeyProviderTest {
             ks.store(fos, "storepass".toCharArray());
         }
 
-        // Wrong password when loading key triggers UnrecoverableKeyException (lines 154-156)
+        // Wrong password when loading key triggers UnrecoverableKeyException
         KeyStoreKeyProvider wrongPassProvider = new KeyStoreKeyProvider(
                 ksFile.getAbsolutePath(),
                 "wrongKeyPass".toCharArray(),

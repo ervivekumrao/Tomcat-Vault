@@ -16,6 +16,8 @@
 
 package umrao.tomcat.vault;
 
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import umrao.tomcat.vault.metrics.VaultMetrics;
 
@@ -27,6 +29,12 @@ import java.util.function.ToDoubleFunction;
 import static org.junit.jupiter.api.Assertions.*;
 
 class VaultMetricsTest {
+
+    @BeforeEach
+    @AfterEach
+    void cleanup() {
+        VaultCrypto.clearKeyCache();
+    }
 
     @Test
     void testPrivateConstructor() throws Exception {
