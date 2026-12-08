@@ -24,9 +24,8 @@ group = "com.github.ervivekumrao"
 version = "2.0.0"
 
 java {
-    toolchain {
-        languageVersion.set(JavaLanguageVersion.of(21))
-    }
+    sourceCompatibility = JavaVersion.VERSION_17
+    targetCompatibility = JavaVersion.VERSION_17
     withSourcesJar()
     withJavadocJar()
 }
@@ -79,7 +78,7 @@ dependencies {
 }
 
 tasks.withType<JavaCompile> {
-    options.release.set(21)
+    options.release.set(17)
     options.encoding = "UTF-8"
 }
 
