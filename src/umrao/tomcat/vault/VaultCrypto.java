@@ -393,7 +393,7 @@ public class VaultCrypto {
     }
 
     /**
-     * Decrypts legacy format (Hex-encoded Base64 AES-CBC with @##$$$&&&& marker).
+     * Decrypts legacy format (Hex-encoded Base64 AES-CBC with {@code @##$$$&&&&} marker).
      */
     public String decryptLegacy(String msg) {
         if (msg == null || msg.isEmpty()) {

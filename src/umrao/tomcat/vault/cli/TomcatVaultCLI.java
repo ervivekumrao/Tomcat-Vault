@@ -104,7 +104,7 @@ public class TomcatVaultCLI {
                 benchmarkMode = true;
             } else if ("--mask".equalsIgnoreCase(arg) || "-m".equalsIgnoreCase(arg) || "mask".equalsIgnoreCase(arg)) {
                 maskMode = true;
-                if (i + 1 < args.length && !args[i + 1].startsWith("-")) {
+                if (i + 1 < args.length && isValueArg(args[i + 1])) {
                     message = args[++i];
                 }
             } else if ("--generate-key".equalsIgnoreCase(arg) || "generate-key".equalsIgnoreCase(arg) || "--keygen".equalsIgnoreCase(arg)) {
@@ -129,17 +129,17 @@ public class TomcatVaultCLI {
                 }
             } else if ("-e".equalsIgnoreCase(arg) || "--encrypt".equalsIgnoreCase(arg)) {
                 encryptMode = true;
-                if (i + 1 < args.length && !args[i + 1].startsWith("-")) {
+                if (i + 1 < args.length && isValueArg(args[i + 1])) {
                     message = args[++i];
                 }
             } else if ("-d".equalsIgnoreCase(arg) || "--decrypt".equalsIgnoreCase(arg)) {
                 decryptMode = true;
-                if (i + 1 < args.length && !args[i + 1].startsWith("-")) {
+                if (i + 1 < args.length && isValueArg(args[i + 1])) {
                     message = args[++i];
                 }
             } else if ("-v".equalsIgnoreCase(arg) || "--verify".equalsIgnoreCase(arg) || "verify".equalsIgnoreCase(arg)) {
                 verifyMode = true;
-                if (i + 1 < args.length && !args[i + 1].startsWith("-")) {
+                if (i + 1 < args.length && isValueArg(args[i + 1])) {
                     contextPath = args[++i];
                 }
             } else if ("-c".equalsIgnoreCase(arg) || "--context".equalsIgnoreCase(arg)) {
@@ -198,7 +198,7 @@ public class TomcatVaultCLI {
                         System.getProperty("catalina.base", ".") + "/logs/tomcat-vault-debug.log", true);
             } else if ("--legacy".equalsIgnoreCase(arg)) {
                 legacyMode = true;
-            } else if (!arg.startsWith("-") && message == null) {
+            } else if (isValueArg(arg) && message == null) {
                 message = arg;
             }
         }
@@ -655,24 +655,43 @@ public class TomcatVaultCLI {
         return 0;
     }
 
+    private static boolean isValueArg(String arg) {
+        if (arg == null) {
+            return false;
+        }
+        if ("-".equals(arg)) {
+            return true;
+        }
+        return !arg.startsWith("-");
+    }
+
     private static String readInputSecurely(String prompt) {
-        Console console = System.console();
-        if (console != null) {
-            char[] chars = console.readPassword(prompt);
-            if (chars == null) {
-                return null;
-            }
-            String result = new String(chars);
-            java.util.Arrays.fill(chars, '\0');
-            return result;
-        } else {
-            // Non-interactive fallback (piped stdin)
-            try {
+        // If stdin has bytes available (e.g. piped or redirected stdin in tests or CLI pipes), read stdin directly
+        try {
+            if (System.in != null && System.in.available() > 0) {
                 BufferedReader reader = new BufferedReader(new InputStreamReader(System.in, StandardCharsets.UTF_8));
                 return reader.readLine();
-            } catch (Exception e) {
-                return null;
             }
+        } catch (Exception ignored) {
+        }
+
+        Console console = System.console();
+        if (console != null) {
+            try {
+                char[] chars = console.readPassword(prompt);
+                if (chars != null) {
+                    String result = new String(chars);
+                    java.util.Arrays.fill(chars, '\0');
+                    return result;
+                }
+            } catch (Exception ignored) {
+            }
+        }
+        try {
+            BufferedReader reader = new BufferedReader(new InputStreamReader(System.in, StandardCharsets.UTF_8));
+            return reader.readLine();
+        } catch (Exception e) {
+            return null;
         }
     }
 

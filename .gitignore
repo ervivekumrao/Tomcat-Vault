@@ -12,10 +12,23 @@ bin/
 .gradle/
 
 # ==========================================
+# Local Configuration & SDK properties
+# ==========================================
+local.properties
+
+# ==========================================
 # Binary Dependencies / Local Libs
 # ==========================================
 lib/
 *.jar
+
+# ==========================================
+# Backup & Temporary Files
+# ==========================================
+*.bak
+*.tmp
+*.swp
+*~
 
 # ==========================================
 # IntelliJ IDEA
@@ -31,6 +44,7 @@ lib/
 .project
 .classpath
 .settings/
+.factorypath
 
 # ==========================================
 # VS Code
@@ -42,6 +56,7 @@ lib/
 # ==========================================
 *.log
 *.log.*
+logs/
 hs_err_pid*
 replay_pid*
 
@@ -55,6 +70,7 @@ replay_pid*
 .Trashes
 ehthumbs.db
 Thumbs.db
+desktop.ini
 
 # ==========================================
 # Sensitive Key/Secret Files
@@ -74,3 +90,4 @@ credentials.json
 skills/
 .agents/
 .gemini/
+.artifacts/

@@ -45,6 +45,7 @@ public class VaultStatusTest {
         assertNotNull(status.getActiveKeyProvider());
         assertFalse(status.isStrictMode());
         assertTrue(status.getReloadListenerCount() >= 0);
+        org.junit.jupiter.api.Assertions.assertEquals("2.0.0", status.getVersion());
 
         assertDoesNotThrow(status::clearKeyCache);
         assertDoesNotThrow(() -> status.reloadCredentials("*"));

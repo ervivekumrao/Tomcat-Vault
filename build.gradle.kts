@@ -17,6 +17,7 @@
 plugins {
     java
     jacoco
+    `maven-publish`
 }
 
 group = "com.github.ervivekumrao"
@@ -25,6 +26,8 @@ version = "2.0.0"
 java {
     sourceCompatibility = JavaVersion.VERSION_17
     targetCompatibility = JavaVersion.VERSION_17
+    withSourcesJar()
+    withJavadocJar()
 }
 
 repositories {
@@ -80,6 +83,19 @@ tasks.withType<JavaCompile> {
     options.encoding = "UTF-8"
 }
 
+tasks.withType<Javadoc> {
+    options {
+        (this as StandardJavadocDocletOptions).apply {
+            encoding = "UTF-8"
+            addStringOption("Xdoclint:none", "-quiet")
+        }
+    }
+}
+
+tasks.withType<Jar> {
+    duplicatesStrategy = DuplicatesStrategy.EXCLUDE
+}
+
 tasks.jar {
     manifest {
         attributes(
@@ -112,4 +128,30 @@ tasks.jacocoTestReport {
 
 jacoco {
     toolVersion = "0.8.12"
+}
+
+publishing {
+    publications {
+        create<MavenPublication>("mavenJava") {
+            from(components["java"])
+            artifactId = "tomcat-vault"
+            pom {
+                name.set("Tomcat Vault")
+                description.set("Enterprise-grade connection pool credential encryption for Apache Tomcat.")
+                url.set("https://github.com/ervivekumrao/TomcatVault")
+                licenses {
+                    license {
+                        name.set("The Apache License, Version 2.0")
+                        url.set("https://www.apache.org/licenses/LICENSE-2.0.txt")
+                    }
+                }
+                developers {
+                    developer {
+                        id.set("ervivekumrao")
+                        name.set("Vivek Umrao")
+                    }
+                }
+            }
+        }
+    }
 }

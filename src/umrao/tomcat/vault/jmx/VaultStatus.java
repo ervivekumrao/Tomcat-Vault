@@ -99,6 +99,11 @@ public class VaultStatus implements VaultStatusMXBean {
     }
 
     @Override
+    public String getVersion() {
+        return umrao.tomcat.vault.VaultVersion.getVersion();
+    }
+
+    @Override
     public void clearKeyCache() {
         VaultCrypto.clearKeyCache();
         LOGGER.info("Cryptographic key cache cleared via JMX.");

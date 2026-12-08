@@ -38,6 +38,11 @@ public interface VaultStatusMXBean {
     int getReloadListenerCount();
 
     /**
+     * Version of Tomcat Vault.
+     */
+    String getVersion();
+
+    /**
      * Clears all derived cryptographic key caches.
      */
     void clearKeyCache();
