@@ -1,5 +1,5 @@
 [versions]
-tomcat = "9.0.123"
+tomcat = "11.0.29"
 hikari = "4.0.3"
 slf4j = "1.7.36"
 h2 = "2.2.224"
