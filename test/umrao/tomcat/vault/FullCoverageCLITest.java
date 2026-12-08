@@ -176,7 +176,7 @@ public class FullCoverageCLITest {
     @Test
     void testCliReencryptContextXmlBranches() throws Exception {
         // Context file does not exist
-        assertEquals(1, TomcatVaultCLI.execute("--re-encrypt", "--old-key", "k1", "--new-key", "k2", "-c", "/path/to/missing/context.xml"));
+        assertEquals(1, TomcatVaultCLI.execute("--re-encrypt", "--old-key", "k1", "--new-key", "k2", "-c", tempDir.resolve("missing-reencrypt.xml").toString()));
 
         // Dry run on XML
         File xmlFile = tempDir.resolve("context.xml").toFile();
@@ -228,7 +228,7 @@ public class FullCoverageCLITest {
 
     @Test
     void testCliSecurityCheckBranches() throws Exception {
-        assertEquals(1, TomcatVaultCLI.execute("--security-check", "-c", "/path/to/missing.xml"));
+        assertEquals(1, TomcatVaultCLI.execute("--security-check", "-c", tempDir.resolve("missing-audit.xml").toString()));
 
         // Properties with cleartext password vs encrypted
         File insecureProps = tempDir.resolve("insecure.properties").toFile();

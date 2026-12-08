@@ -20,6 +20,8 @@ import org.junit.jupiter.api.Test;
 import umrao.tomcat.vault.metrics.VaultMetrics;
 
 import java.lang.reflect.Constructor;
+import java.lang.reflect.Field;
+import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.ToDoubleFunction;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -54,11 +56,23 @@ class VaultMetricsTest {
     }
 
     @Test
-    void testKeyCacheHitRatioWhenZeroTotal() {
-        VaultCrypto.clearKeyCache();
-        // Even if hits/misses vary in parallel tests, test calculation logic directly
-        double ratio = VaultMetrics.getKeyCacheHitRatio();
-        assertTrue(ratio >= 0.0 && ratio <= 1.0);
+    void testKeyCacheHitRatioWhenZeroTotal() throws Exception {
+        Field hitsField = VaultCrypto.class.getDeclaredField("CACHE_HITS");
+        hitsField.setAccessible(true);
+        AtomicLong hits = (AtomicLong) hitsField.get(null);
+
+        Field missesField = VaultCrypto.class.getDeclaredField("CACHE_MISSES");
+        missesField.setAccessible(true);
+        AtomicLong misses = (AtomicLong) missesField.get(null);
+
+        long origHits = hits.getAndSet(0);
+        long origMisses = misses.getAndSet(0);
+        try {
+            assertEquals(1.0, VaultMetrics.getKeyCacheHitRatio());
+        } finally {
+            hits.set(origHits);
+            misses.set(origMisses);
+        }
     }
 
     @Test
