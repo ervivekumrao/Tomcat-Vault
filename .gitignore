@@ -21,6 +21,7 @@ local.properties
 # ==========================================
 lib/
 *.jar
+!gradle/wrapper/gradle-wrapper.jar
 
 # ==========================================
 # Backup & Temporary Files

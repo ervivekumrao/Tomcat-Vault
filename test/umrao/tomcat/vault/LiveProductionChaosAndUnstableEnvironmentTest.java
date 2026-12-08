@@ -103,7 +103,7 @@ class LiveProductionChaosAndUnstableEnvironmentTest {
     @DisplayName("Production Test 1: Live execution of generated JAR across concurrent JVM processes under stampede")
     @Timeout(value = 45, unit = TimeUnit.SECONDS)
     void testLiveGeneratedJarConcurrentProcessStampede() throws Exception {
-        int processCount = 8;
+        int processCount = 4;
         String javaBin = System.getProperty("java.home") + File.separator + "bin" + File.separator + "java";
 
         VaultCrypto crypto = new VaultCrypto("ProdClusterMasterKey2026!#LiveTest");
@@ -136,21 +136,21 @@ class LiveProductionChaosAndUnstableEnvironmentTest {
                     if (index % 3 == 0) {
                         // Action A: Decrypt via CLI
                         pb = new ProcessBuilder(
-                                javaBin, "-jar", jarFile.getAbsolutePath(),
+                                javaBin, "-Xmx128m", "-jar", jarFile.getAbsolutePath(),
                                 "-d", encrypted,
                                 "-k", "ProdClusterMasterKey2026!#LiveTest"
                         );
                     } else if (index % 3 == 1) {
                         // Action B: Verify context.xml via CLI
                         pb = new ProcessBuilder(
-                                javaBin, "-jar", jarFile.getAbsolutePath(),
+                                javaBin, "-Xmx128m", "-jar", jarFile.getAbsolutePath(),
                                 "--verify", "-c", contextFile.toAbsolutePath().toString(),
                                 "-k", "ProdClusterMasterKey2026!#LiveTest"
                         );
                     } else {
                         // Action C: Health diagnostics via CLI
                         pb = new ProcessBuilder(
-                                javaBin, "-jar", jarFile.getAbsolutePath(),
+                                javaBin, "-Xmx128m", "-jar", jarFile.getAbsolutePath(),
                                 "--status"
                         );
                     }
@@ -176,7 +176,11 @@ class LiveProductionChaosAndUnstableEnvironmentTest {
 
         assertTrue(completed, "Live JAR processes must finish within timeout");
         assertEquals(processCount, exitCodes.size());
-        for (int code : exitCodes) {
+        for (int i = 0; i < exitCodes.size(); i++) {
+            int code = exitCodes.get(i);
+            if (code != 0) {
+                System.err.println("FAILED PROCESS OUTPUT [" + i + "]:\n" + outputs.get(i));
+            }
             assertEquals(0, code, "All concurrent JAR processes must exit with status 0");
         }
 

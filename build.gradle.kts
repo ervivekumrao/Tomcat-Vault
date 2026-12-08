@@ -51,31 +51,30 @@ sourceSets {
     }
 }
 
-val tomcatVersion = "9.0.123"
-
 dependencies {
-    compileOnly("org.apache.tomcat:tomcat-dbcp:$tomcatVersion") {
+    compileOnly(libs.tomcat.dbcp) {
         exclude(group = "org.apache.tomcat", module = "tomcat-juli")
     }
-    compileOnly("org.apache.tomcat:tomcat-jdbc:$tomcatVersion") {
+    compileOnly(libs.tomcat.jdbc) {
         exclude(group = "org.apache.tomcat", module = "tomcat-juli")
     }
-    compileOnly("org.apache.tomcat:tomcat-juli:$tomcatVersion")
-    compileOnly("org.apache.tomcat:tomcat-catalina:$tomcatVersion")
-    compileOnly("com.zaxxer:HikariCP:4.0.3")
-    testImplementation("org.apache.tomcat:tomcat-dbcp:$tomcatVersion") {
+    compileOnly(libs.tomcat.juli)
+    compileOnly(libs.tomcat.catalina)
+    compileOnly(libs.hikaricp)
+
+    testImplementation(libs.tomcat.dbcp) {
         exclude(group = "org.apache.tomcat", module = "tomcat-juli")
     }
-    testImplementation("org.apache.tomcat:tomcat-jdbc:$tomcatVersion") {
+    testImplementation(libs.tomcat.jdbc) {
         exclude(group = "org.apache.tomcat", module = "tomcat-juli")
     }
-    testImplementation("org.apache.tomcat:tomcat-juli:$tomcatVersion")
-    testImplementation("org.apache.tomcat:tomcat-catalina:$tomcatVersion")
-    testImplementation("com.zaxxer:HikariCP:4.0.3")
-    testImplementation("org.slf4j:slf4j-simple:1.7.36")
-    testImplementation("com.h2database:h2:2.2.224")
-    testImplementation("org.junit.jupiter:junit-jupiter:5.10.2")
-    testRuntimeOnly("org.junit.platform:junit-platform-launcher")
+    testImplementation(libs.tomcat.juli)
+    testImplementation(libs.tomcat.catalina)
+    testImplementation(libs.hikaricp)
+    testImplementation(libs.slf4j.simple)
+    testImplementation(libs.h2)
+    testImplementation(libs.junit.jupiter)
+    testRuntimeOnly(libs.junit.platform.launcher)
 }
 
 tasks.withType<JavaCompile> {
@@ -127,7 +126,7 @@ tasks.jacocoTestReport {
 }
 
 jacoco {
-    toolVersion = "0.8.12"
+    toolVersion = libs.versions.jacoco.get()
 }
 
 publishing {

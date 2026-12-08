@@ -1,0 +1,18 @@
+[versions]
+tomcat = "9.0.123"
+hikari = "4.0.3"
+slf4j = "1.7.36"
+h2 = "2.2.224"
+junit = "5.10.2"
+jacoco = "0.8.12"
+
+[libraries]
+tomcat-dbcp = { module = "org.apache.tomcat:tomcat-dbcp", version.ref = "tomcat" }
+tomcat-jdbc = { module = "org.apache.tomcat:tomcat-jdbc", version.ref = "tomcat" }
+tomcat-juli = { module = "org.apache.tomcat:tomcat-juli", version.ref = "tomcat" }
+tomcat-catalina = { module = "org.apache.tomcat:tomcat-catalina", version.ref = "tomcat" }
+hikaricp = { module = "com.zaxxer:HikariCP", version.ref = "hikari" }
+slf4j-simple = { module = "org.slf4j:slf4j-simple", version.ref = "slf4j" }
+h2 = { module = "com.h2database:h2", version.ref = "h2" }
+junit-jupiter = { module = "org.junit.jupiter:junit-jupiter", version.ref = "junit" }
+junit-platform-launcher = { module = "org.junit.platform:junit-platform-launcher" }
