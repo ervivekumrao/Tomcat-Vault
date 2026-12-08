@@ -52,24 +52,32 @@ public class VaultSecurityIntegrationTest {
     @DisplayName("Security: Strict mode prevents fallback to development key in VaultCrypto")
     void testStrictModeFailSecureInVaultCrypto() {
         System.setProperty(VaultConstants.SYS_PROP_STRICT, "true");
-        VaultCrypto crypto = new VaultCrypto(new CompositeKeyProvider());
+        try {
+            VaultCrypto crypto = new VaultCrypto(new CompositeKeyProvider());
 
-        // Without external key, strict mode MUST throw SecurityException
-        assertThrows(SecurityException.class, () -> crypto.encrypt("SuperSecret"));
-        assertThrows(SecurityException.class, () -> crypto.decrypt("ENC(fakePayload)"));
+            // Without external key, strict mode MUST throw SecurityException
+            assertThrows(SecurityException.class, () -> crypto.encrypt("SuperSecret"));
+            assertThrows(SecurityException.class, () -> crypto.decrypt("ENC(fakePayload)"));
 
-        // If explicit key is set to default dev key in strict mode, it MUST also reject
-        VaultCrypto cryptoDevKey = new VaultCrypto(VaultConstants.DEFAULT_DEV_KEY);
-        assertThrows(SecurityException.class, () -> cryptoDevKey.encrypt("SuperSecret"));
+            // If explicit key is set to default dev key in strict mode, it MUST also reject
+            VaultCrypto cryptoDevKey = new VaultCrypto(VaultConstants.DEFAULT_DEV_KEY);
+            assertThrows(SecurityException.class, () -> cryptoDevKey.encrypt("SuperSecret"));
+        } finally {
+            System.clearProperty(VaultConstants.SYS_PROP_STRICT);
+        }
     }
 
     @Test
     @DisplayName("Security: CompositeKeyProvider propagates SecurityException in strict mode")
     void testCompositeKeyProviderPropagatesSecurityException() {
         System.setProperty(VaultConstants.SYS_PROP_STRICT, "true");
-        CompositeKeyProvider composite = new CompositeKeyProvider();
-        assertThrows(SecurityException.class, composite::getKey);
-        assertThrows(SecurityException.class, () -> composite.getKey("v1"));
+        try {
+            CompositeKeyProvider composite = new CompositeKeyProvider();
+            assertThrows(SecurityException.class, composite::getKey);
+            assertThrows(SecurityException.class, () -> composite.getKey("v1"));
+        } finally {
+            System.clearProperty(VaultConstants.SYS_PROP_STRICT);
+        }
     }
 
     @Test

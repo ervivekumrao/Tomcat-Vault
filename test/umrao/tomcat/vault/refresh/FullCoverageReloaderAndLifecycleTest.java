@@ -223,7 +223,11 @@ public class FullCoverageReloaderAndLifecycleTest {
 
         // Strict mode branch
         System.setProperty(VaultConstants.SYS_PROP_STRICT, "true");
-        assertTrue(status.isStrictMode());
+        try {
+            assertTrue(status.isStrictMode());
+        } finally {
+            System.clearProperty(VaultConstants.SYS_PROP_STRICT);
+        }
     }
 
     @Test

@@ -69,6 +69,9 @@ public class RealtimeConcurrencyAndDistributedLoadTest {
     void tearDown() {
         System.clearProperty(VaultConstants.SYS_PROP_KEY);
         System.clearProperty(VaultConstants.SYS_PROP_STRICT);
+        for (int i = 0; i < 10; i++) {
+            System.clearProperty("cloud.secret.db.user" + i);
+        }
         VaultStatus.unregisterMBean();
         VaultCredentialReloader.getInstance().clearListeners();
         VaultAuditLogger.getInstance().setEventConsumer(null);
