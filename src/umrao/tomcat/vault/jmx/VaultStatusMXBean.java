@@ -43,6 +43,26 @@ public interface VaultStatusMXBean {
     String getVersion();
 
     /**
+     * Total number of decryption operations performed.
+     */
+    long getDecryptionCount();
+
+    /**
+     * Total number of cryptographic key cache hits.
+     */
+    long getKeyCacheHits();
+
+    /**
+     * Total number of cryptographic key cache misses.
+     */
+    long getKeyCacheMisses();
+
+    /**
+     * Epoch timestamp (in milliseconds) of the last credential reload.
+     */
+    long getLastReloadTimestamp();
+
+    /**
      * Clears all derived cryptographic key caches.
      */
     void clearKeyCache();

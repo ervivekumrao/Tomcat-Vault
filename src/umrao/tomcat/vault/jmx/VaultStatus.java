@@ -104,6 +104,26 @@ public class VaultStatus implements VaultStatusMXBean {
     }
 
     @Override
+    public long getDecryptionCount() {
+        return VaultCrypto.getDecryptionCount();
+    }
+
+    @Override
+    public long getKeyCacheHits() {
+        return VaultCrypto.getCacheHits();
+    }
+
+    @Override
+    public long getKeyCacheMisses() {
+        return VaultCrypto.getCacheMisses();
+    }
+
+    @Override
+    public long getLastReloadTimestamp() {
+        return VaultCredentialReloader.getInstance().getLastReloadTimestampMillis();
+    }
+
+    @Override
     public void clearKeyCache() {
         VaultCrypto.clearKeyCache();
         LOGGER.info("Cryptographic key cache cleared via JMX.");

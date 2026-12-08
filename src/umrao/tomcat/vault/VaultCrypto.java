@@ -109,6 +109,22 @@ public class VaultCrypto {
     private static final LruKeyCache GCM_KEY_CACHE = new LruKeyCache(MAX_KEY_CACHE_SIZE);
     private static final LruKeyCache CBC_KEY_CACHE = new LruKeyCache(MAX_KEY_CACHE_SIZE);
 
+    private static final java.util.concurrent.atomic.AtomicLong DECRYPTION_COUNT = new java.util.concurrent.atomic.AtomicLong(0);
+    private static final java.util.concurrent.atomic.AtomicLong CACHE_HITS = new java.util.concurrent.atomic.AtomicLong(0);
+    private static final java.util.concurrent.atomic.AtomicLong CACHE_MISSES = new java.util.concurrent.atomic.AtomicLong(0);
+
+    public static long getDecryptionCount() {
+        return DECRYPTION_COUNT.get();
+    }
+
+    public static long getCacheHits() {
+        return CACHE_HITS.get();
+    }
+
+    public static long getCacheMisses() {
+        return CACHE_MISSES.get();
+    }
+
     private final KeyProvider keyProvider;
 
     public VaultCrypto() {
@@ -561,8 +577,10 @@ public class VaultCrypto {
 
         SecretKey cached = GCM_KEY_CACHE.get(cacheKey);
         if (cached != null) {
+            CACHE_HITS.incrementAndGet();
             return cached;
         }
+        CACHE_MISSES.incrementAndGet();
 
         SecretKey derived = deriveGcmSecretKey(passphrase, salt);
         GCM_KEY_CACHE.put(cacheKey, derived);

@@ -36,6 +36,11 @@ public class VaultCredentialReloader {
     private static final VaultCredentialReloader INSTANCE = new VaultCredentialReloader();
 
     private final List<CredentialChangeListener> listeners = new CopyOnWriteArrayList<>();
+    private final java.util.concurrent.atomic.AtomicLong lastReloadTimestamp = new java.util.concurrent.atomic.AtomicLong(0);
+
+    public long getLastReloadTimestampMillis() {
+        return lastReloadTimestamp.get();
+    }
 
     private static final class RegisteredDataSource {
         final String resourceName;
@@ -222,6 +227,7 @@ public class VaultCredentialReloader {
      * @param resourceName JNDI resource name or "*" for all
      */
     public void notifyReload(String resourceName) {
+        lastReloadTimestamp.set(System.currentTimeMillis());
         String target = (resourceName != null && !resourceName.trim().isEmpty()) ? resourceName.trim() : "*";
         LOGGER.info("Initiating credential reload for resource: " + target);
 

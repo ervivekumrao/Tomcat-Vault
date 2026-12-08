@@ -117,7 +117,9 @@ public class VaultCryptoTest {
     public void testTamperedCiphertextFails() {
         String encrypted = crypto.encrypt("SensitiveDatabasePassword");
         // Tamper with one character in the payload
-        String tampered = encrypted.substring(0, 10) + "X" + encrypted.substring(11);
+        char orig = encrypted.charAt(10);
+        char replacement = (orig == 'X') ? 'Y' : 'X';
+        String tampered = encrypted.substring(0, 10) + replacement + encrypted.substring(11);
 
         assertThrows(RuntimeException.class, () -> crypto.decrypt(tampered));
     }

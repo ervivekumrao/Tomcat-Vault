@@ -84,6 +84,7 @@ public class TomcatVaultCLI {
         boolean benchmarkMode = false;
         boolean maskMode = false;
         boolean legacyMode = false;
+        boolean dryRun = false;
         String explicitKey = null;
         String oldKey = null;
         String newKey = null;
@@ -102,6 +103,8 @@ public class TomcatVaultCLI {
                 diagnoseMode = true;
             } else if ("--benchmark".equalsIgnoreCase(arg) || "benchmark".equalsIgnoreCase(arg)) {
                 benchmarkMode = true;
+            } else if ("--dry-run".equalsIgnoreCase(arg)) {
+                dryRun = true;
             } else if ("--mask".equalsIgnoreCase(arg) || "-m".equalsIgnoreCase(arg) || "mask".equalsIgnoreCase(arg)) {
                 maskMode = true;
                 if (i + 1 < args.length && isValueArg(args[i + 1])) {
@@ -216,7 +219,7 @@ public class TomcatVaultCLI {
         }
 
         if (reEncryptMode) {
-            return executeReEncrypt(contextPath, message, oldKey, newKey, keyAlias);
+            return executeReEncrypt(contextPath, message, oldKey, newKey, keyAlias, dryRun);
         }
 
         // Configure KeyProvider chain
@@ -371,7 +374,7 @@ public class TomcatVaultCLI {
         return 0;
     }
 
-    private static int executeReEncrypt(String contextPath, String message, String oldKey, String newKey, String newAlias) {
+    private static int executeReEncrypt(String contextPath, String message, String oldKey, String newKey, String newAlias, boolean dryRun) {
         if (newKey == null || newKey.trim().isEmpty()) {
             System.err.println("Error: Re-encryption requires --new-key <key>");
             return 1;
@@ -387,7 +390,11 @@ public class TomcatVaultCLI {
             try {
                 String plain = cryptoOld.decrypt(message.trim());
                 String reEncrypted = cryptoNew.encrypt(plain, newAlias);
-                System.out.println("re-encrypted: " + reEncrypted);
+                if (dryRun) {
+                    System.out.println("[DRY-RUN] re-encrypted preview: " + reEncrypted);
+                } else {
+                    System.out.println("re-encrypted: " + reEncrypted);
+                }
                 return 0;
             } catch (Exception e) {
                 System.err.println("Re-encryption failed: " + e.getMessage());
@@ -402,11 +409,54 @@ public class TomcatVaultCLI {
         }
 
         File file = new File(contextPath.trim());
-        if (!file.exists() || !file.isFile() || !file.canRead() || !file.canWrite()) {
+        if (!file.exists() || !file.isFile() || !file.canRead() || (!dryRun && !file.canWrite())) {
             System.err.println("Error: Configuration file does not exist or is not readable/writable: " + file.getAbsolutePath());
             return 1;
         }
 
+        // Properties file mode
+        if (file.getName().toLowerCase().endsWith(".properties")) {
+            try {
+                java.util.Properties props = new java.util.Properties();
+                try (java.io.InputStream is = new java.io.FileInputStream(file)) {
+                    props.load(is);
+                }
+                int count = 0;
+                java.util.Properties newProps = new java.util.Properties();
+                for (String name : props.stringPropertyNames()) {
+                    String val = props.getProperty(name);
+                    if (val != null && cryptoOld.isEncrypted(val)) {
+                        String plain = cryptoOld.decrypt(val);
+                        String reEncrypted = cryptoNew.encrypt(plain, newAlias);
+                        newProps.setProperty(name, reEncrypted);
+                        count++;
+                        if (dryRun) {
+                            System.out.println("[DRY-RUN] Property '" + name + "': " + val + " -> " + reEncrypted);
+                        }
+                    } else {
+                        newProps.setProperty(name, val);
+                    }
+                }
+                if (dryRun) {
+                    System.out.println("Tomcat Vault: [DRY-RUN] Simulation complete. " + count + " credential(s) previewed. No files modified.");
+                    return 0;
+                }
+                File backupFile = new File(file.getAbsolutePath() + ".bak");
+                Files.copy(file.toPath(), backupFile.toPath(), StandardCopyOption.REPLACE_EXISTING);
+                try (java.io.OutputStream os = new java.io.FileOutputStream(file)) {
+                    newProps.store(os, "Re-encrypted by Tomcat Vault CLI");
+                }
+                System.out.println("Tomcat Vault: Re-encryption completed successfully.");
+                System.out.println("Re-encrypted " + count + " credentials in " + file.getAbsolutePath());
+                System.out.println("Backup created at: " + backupFile.getAbsolutePath());
+                return 0;
+            } catch (Exception e) {
+                System.err.println("Properties re-encryption failed: " + e.getMessage());
+                return 1;
+            }
+        }
+
+        // XML context mode
         try {
             DocumentBuilderFactory dbf = DocumentBuilderFactory.newInstance();
             dbf.setFeature(XMLConstants.FEATURE_SECURE_PROCESSING, true);
@@ -436,8 +486,16 @@ public class TomcatVaultCLI {
                         String reEncrypted = cryptoNew.encrypt(plain, newAlias);
                         attr.setNodeValue(reEncrypted);
                         reEncryptedCount++;
+                        if (dryRun) {
+                            System.out.println("[DRY-RUN] Resource '" + elem.getAttribute("name") + "' attr '" + attr.getNodeName() + "': " + val + " -> " + reEncrypted);
+                        }
                     }
                 }
+            }
+
+            if (dryRun) {
+                System.out.println("Tomcat Vault: [DRY-RUN] Simulation complete. " + reEncryptedCount + " credential(s) previewed. No files modified.");
+                return 0;
             }
 
             // Create backup file before writing
@@ -473,6 +531,42 @@ public class TomcatVaultCLI {
         if (!file.exists() || !file.isFile() || !file.canRead()) {
             System.err.println("Error: Configuration file does not exist or cannot be read: " + file.getAbsolutePath());
             return 1;
+        }
+
+        if (file.getName().toLowerCase().endsWith(".properties")) {
+            try {
+                java.util.Properties props = new java.util.Properties();
+                try (java.io.InputStream is = new java.io.FileInputStream(file)) {
+                    props.load(is);
+                }
+                System.out.println("Tomcat Vault: Verifying properties configuration in " + file.getAbsolutePath() + "...");
+                System.out.println("--------------------------------------------------------------------------------");
+                int checked = 0;
+                int passed = 0;
+                for (String key : props.stringPropertyNames()) {
+                    String val = props.getProperty(key);
+                    if (val != null && (crypto.isEncrypted(val) || SecretResolverRegistry.getInstance().isResolvable(val))) {
+                        checked++;
+                        try {
+                            String decrypted = resolveOrDecrypt(val, crypto);
+                            if (decrypted != null) {
+                                System.out.println("[✓] Property '" + key + "': Successfully decrypted credential.");
+                                passed++;
+                            } else {
+                                System.err.println("[✗] Property '" + key + "': Decryption failed.");
+                            }
+                        } catch (Exception e) {
+                            System.err.println("[✗] Property '" + key + "': Decryption failed: " + e.getMessage());
+                        }
+                    }
+                }
+                System.out.println("--------------------------------------------------------------------------------");
+                System.out.println("Verification Summary: " + passed + "/" + (checked == 0 ? 1 : checked) + " property credentials verified.");
+                return (checked == 0 || passed == checked) ? 0 : 1;
+            } catch (Exception e) {
+                System.err.println("Properties verification error: " + e.getMessage());
+                return 1;
+            }
         }
 
         System.out.println("Tomcat Vault: Verifying DataSource configurations in " + file.getAbsolutePath() + "...");
@@ -728,6 +822,7 @@ public class TomcatVaultCLI {
         System.out.println("      --benchmark             Benchmark AES-256-GCM encryption/decryption performance");
         System.out.println("  -m, --mask [VALUE]          Sanitize and mask passwords in JDBC URLs/strings");
         System.out.println("      --re-encrypt            Re-encrypt credentials with a new key/alias");
+        System.out.println("      --dry-run               Simulate re-encryption without modifying files on disk");
         System.out.println("      --old-key <SECRET>      Existing encryption key for re-encryption");
         System.out.println("      --new-key <SECRET>      New encryption key for re-encryption");
         System.out.println("  -a, --key-alias <ALIAS>     Tag encryption with key alias/version (e.g. v1, v2)");
