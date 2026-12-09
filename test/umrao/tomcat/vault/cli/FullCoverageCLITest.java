@@ -27,10 +27,13 @@ import java.io.ByteArrayInputStream;
 import java.io.File;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.FileSystems;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.attribute.PosixFilePermissions;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -94,21 +97,41 @@ public class FullCoverageCLITest {
     }
 
     @Test
-    void testCliFlagsAndLoggingOptions() {
+    void testCliFlagsAndLoggingOptions() throws Exception {
         File debugLogFile = tempDir.resolve("custom-debug.log").toFile();
         assertEquals(0, TomcatVaultCLI.execute("--debug-log", debugLogFile.getAbsolutePath(), "-e", "secret1", "-k", "key123"));
         umrao.tomcat.vault.logging.VaultLogFactory.closeFileHandlers();
         assertEquals(0, TomcatVaultCLI.execute("--debug", "-e", "secret2", "-k", "key123"));
         assertEquals(0, TomcatVaultCLI.execute("--strict", "-e", "secret3", "-k", "key123"));
+        assertNull(System.getProperty(VaultConstants.SYS_PROP_STRICT), "--strict must not leak after CLI execution");
         assertEquals(0, TomcatVaultCLI.execute("--legacy", "-e", "secret4", "-k", "key123"));
 
         File keyFile = tempDir.resolve("keyfile.txt").toFile();
-        try {
-            Files.writeString(keyFile.toPath(), "keyFromFile123");
-        } catch (Exception ignored) {}
+        Files.writeString(keyFile.toPath(), "keyFromFile123");
 
         assertEquals(0, TomcatVaultCLI.execute("--keyfile", keyFile.getAbsolutePath(), "-e", "secret5"));
         assertEquals(0, TomcatVaultCLI.execute("--env", "NON_EXISTENT_VAR", "-e", "secret6", "-k", "key123"));
+    }
+
+    @Test
+    void testCliStrictRestoresPreviousPropertyAndChecksPosixKeyfile() throws Exception {
+        System.setProperty(VaultConstants.SYS_PROP_STRICT, "false");
+        assertEquals(0, TomcatVaultCLI.execute("--strict", "-e", "secretStrict", "-k", "key123"));
+        assertEquals("false", System.getProperty(VaultConstants.SYS_PROP_STRICT));
+
+        System.clearProperty(VaultConstants.SYS_PROP_STRICT);
+        if (FileSystems.getDefault().supportedFileAttributeViews().contains("posix")) {
+            File keyFile = tempDir.resolve("posix-keyfile.txt").toFile();
+            Files.writeString(keyFile.toPath(), "keyFromPosixFile123");
+
+            Files.setPosixFilePermissions(keyFile.toPath(), PosixFilePermissions.fromString("rw-r--r--"));
+            assertEquals(1, TomcatVaultCLI.execute("--strict", "--keyfile", keyFile.getAbsolutePath(), "-e", "secretStrictFail"));
+            assertNull(System.getProperty(VaultConstants.SYS_PROP_STRICT));
+
+            Files.setPosixFilePermissions(keyFile.toPath(), PosixFilePermissions.fromString("rw-------"));
+            assertEquals(0, TomcatVaultCLI.execute("--strict", "--keyfile", keyFile.getAbsolutePath(), "-e", "secretStrictOk"));
+            assertNull(System.getProperty(VaultConstants.SYS_PROP_STRICT));
+        }
     }
 
     @Test

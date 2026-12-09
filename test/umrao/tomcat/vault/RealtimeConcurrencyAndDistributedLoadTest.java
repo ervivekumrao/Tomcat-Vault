@@ -556,7 +556,7 @@ public class RealtimeConcurrencyAndDistributedLoadTest {
                 try {
                     startGate.await();
                     ProcessBuilder pb = new ProcessBuilder(
-                            javaBin, "-jar", jarFile.getAbsolutePath(),
+                            javaBin, "-Xmx128m", "-jar", jarFile.getAbsolutePath(),
                             "-d", ciphertext,
                             "-k", "DistributedClusterMasterKey2026!"
                     );
@@ -582,7 +582,7 @@ public class RealtimeConcurrencyAndDistributedLoadTest {
         assertTrue(finished, "Cluster simulation timed out");
         assertEquals(clusterNodes, exitCodes.size());
         for (int code : exitCodes) {
-            assertEquals(0, code, "All cluster node processes should exit with code 0");
+            assertEquals(0, code, "All cluster node processes should exit with code 0. Outputs: " + outputs);
         }
         for (String output : outputs) {
             assertTrue(output.contains(testSecret), "Node output should contain decrypted secret: " + output);

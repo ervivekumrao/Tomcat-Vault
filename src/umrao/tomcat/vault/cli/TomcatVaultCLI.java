@@ -75,6 +75,21 @@ public class TomcatVaultCLI {
             return args == null || args.length == 0 ? 1 : 0;
         }
 
+        final String originalStrictProp = System.getProperty(VaultConstants.SYS_PROP_STRICT);
+        try {
+            return executeInternal(args);
+        } finally {
+            if (originalStrictProp != null) {
+                System.setProperty(VaultConstants.SYS_PROP_STRICT, originalStrictProp);
+            } else {
+                System.clearProperty(VaultConstants.SYS_PROP_STRICT);
+            }
+        }
+    }
+
+    @SuppressWarnings({"UncontrolledUserInputValue", "PathTraversal"})
+    private static int executeInternal(String... args) {
+
         boolean encryptMode = false;
         boolean decryptMode = false;
         boolean verifyMode = false;
